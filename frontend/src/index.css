@@ -154,6 +154,10 @@
 }
 
 @media print {
+  del,
+  ins {
+    animation: none !important;
+  }
   body {
     background: #fff;
   }
