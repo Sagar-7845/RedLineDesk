@@ -55,7 +55,7 @@ export function Report({ review, onBack }: { review: Review; onBack: () => void 
             aria-selected={tab === i}
             aria-controls={`report-panel-${i}`}
             tabIndex={tab === i ? 0 : -1}
-            className={`-mb-px min-h-11 border-b-3 px-3 py-2 text-left -outline-offset-2 wide:px-5 ${
+            className={`-mb-px min-h-11 border-b-3 px-2.5 py-2 text-13 whitespace-nowrap -outline-offset-2 wide:px-5 wide:text-15 ${
               tab === i ? 'border-action font-semibold' : 'border-transparent text-ink-soft hover:border-line hover:text-ink'
             }`}
             onClick={() => setTab(i)}
@@ -241,6 +241,7 @@ function FinalContract({ review, groups }: { review: Review; groups: ReportGroup
         Accepted and edited wording is in place. Escalated and undecided clauses keep the original wording.
       </p>
       <div className="card mt-4 px-4 py-6 wide:px-16 wide:py-12 print:border-0 print:p-0">
+        <div className="mx-auto max-w-[620px] print:max-w-none">
         {review.preamble && <div className="contract mb-6">{review.preamble}</div>}
         {review.clauses.map((clause) => {
           const label =
@@ -256,6 +257,7 @@ function FinalContract({ review, groups }: { review: Review; groups: ReportGroup
             </div>
           )
         })}
+        </div>
       </div>
     </section>
   )
