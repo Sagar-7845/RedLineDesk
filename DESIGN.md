@@ -70,8 +70,12 @@ A tab of the report. Short and editable. For each change: clause, only the chang
 ## Report
 Finishing opens the report, and a finished review opens on it after a reload. Header: title, date and one plain sentence. Three tabs, one at a time: "Summary", "Final contract", "Reply to vendor".
 
-- Summary: a row of counts, then Changes to send, Escalated, Kept as written, No decision, and Not checked by any rule. Empty groups are hidden. A change shows Before and After side by side, only the sentences that changed, with "Show full clause".
-- Final contract: clean text without marks. Escalated and undecided clauses are labelled and keep the original wording.
+- Summary, for a reader with no legal knowledge. Everything is chosen in code from the review results and the decisions, and gaps are said, not filled.
+  - It starts with "In short": what the contract is, whether it is ready to sign, the main risks (three at most), and what was not checked. Four sentences at most.
+  - Then every clause once, grouped as Changes to send, Waiting for an answer, No decision yet, Kept as written, Read these yourself, and No problem found. Empty groups are hidden. Each clause answers: What the contract says, Why it matters to you, What we changed, What to do next. "Show the exact wording" opens Before and After side by side, and "Show full clause" the whole text.
+  - It ends with "Next steps", a short numbered list, and one line saying it is not legal advice.
+  - No "deviation", "verdict" or "playbook check". A legal word gets its meaning beside it.
+- Final contract: clean text without marks. Clauses waiting for an answer or without a decision are labelled and keep the original wording.
 - "Print or save as PDF" prints the summary and the final contract, without menus. "Back to review" opens the review as read-only.
 
 ## Main menu

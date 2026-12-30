@@ -81,33 +81,27 @@ export interface ReportGroups {
   kept: ClauseResult[]
   undecided: ClauseResult[]
   unchecked: ClauseResult[]
+  fine: ClauseResult[]
 }
 
+/** Every clause is in exactly one group. */
 export function reportGroups(review: Review): ReportGroups {
   const decided = review.clauses.filter((c) => c.decision && c.decision.action !== 'escalate')
+  const quiet = review.clauses.filter((c) => !c.decision && !isDecidable(c))
   return {
     changes: decided.filter(isChanged),
     escalated: review.clauses.filter((c) => c.decision?.action === 'escalate'),
     kept: decided.filter((c) => !isChanged(c)),
     undecided: review.clauses.filter((c) => isDecidable(c) && !c.decision),
-    unchecked: review.clauses.filter(isUnchecked),
+    unchecked: quiet.filter(isUnchecked),
+    fine: quiet.filter((c) => !isUnchecked(c)),
   }
 }
 
 export function reportSentence({ changes, escalated, kept, undecided }: ReportGroups): string {
   const parts = [plural(changes.length, 'change to send', 'changes to send')]
-  if (escalated.length) parts.push(`${escalated.length} escalated`)
+  if (escalated.length) parts.push(`${escalated.length} waiting for an answer`)
   if (kept.length) parts.push(`${kept.length} kept as written`)
   if (undecided.length) parts.push(`${undecided.length} without a decision`)
   return `${parts.join(', ')}.`
-}
-
-/** The one-line reason a change was made, for the reviewer. */
-export function changeReason(clause: ClauseResult): string {
-  return (
-    clause.findings.find((f) => f.verdict !== 'pass')?.reason ??
-    clause.traps?.[0]?.harm ??
-    clause.findings[0]?.reason ??
-    'Changed by the reviewer.'
-  )
 }
