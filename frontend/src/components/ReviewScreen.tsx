@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '../api'
 import { changeDraft, clearDrafts, loadDrafts } from '../lib/drafts'
 import { messageOf } from '../lib/errors'
-import { matches, needsAction, ruleName, tabStatus, trapsOf, type Filter } from '../lib/review'
+import { isDecidable, matches, needsAction, nextOpenClause, ruleName, tabStatus, trapsOf, type Filter } from '../lib/review'
 import { trackSave } from '../lib/saving'
 import { setTabStatus } from '../lib/tabs'
 import type { DecisionRequest, Review } from '../types'
@@ -30,13 +30,39 @@ interface Props {
 
 export function ReviewScreen({ first, runAgain, onFinished, onOpenReport }: Props) {
   const [review, setReview] = useState(first)
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(
+    () => (nextOpenClause(first.clauses, null) ?? first.clauses[0])?.clause_id ?? null,
+  )
   const [filter, setFilter] = useState<Filter | null>(null)
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set())
   const [drafts, setDrafts] = useState(() => loadDrafts(first.id))
   const [errors, setErrors] = useState<Record<string, string>>({})
 
   useEffect(() => setTabStatus(review.id, tabStatus(review)), [review])
+
+  const sheet = useRef<HTMLDivElement>(null)
+  const keep = useRef<{ id: string; top: number } | null>(null)
+  const headingTop = (id: string) => document.getElementById(clauseDomId(id))?.getBoundingClientRect().top ?? 0
+
+  useLayoutEffect(() => {
+    placeNotes(sheet.current!)
+    // On a phone, the note that closes above must not move the clause that was just pressed.
+    if (keep.current) window.scrollBy({ top: headingTop(keep.current.id) - keep.current.top, behavior: 'instant' })
+    keep.current = null
+  })
+  useEffect(() => {
+    const node = sheet.current!
+    const watch = new ResizeObserver(() => placeNotes(node))
+    watch.observe(node)
+    node.querySelectorAll('[data-note]').forEach((note) => watch.observe(note))
+    return () => watch.disconnect()
+  }, [])
+
+  function select(clauseId: string) {
+    if (clauseId === selected) return
+    keep.current = { id: clauseId, top: headingTop(clauseId) }
+    setSelected(clauseId)
+  }
 
   async function decide(clauseId: string, request: DecisionRequest) {
     const before = review.clauses.find((c) => c.clause_id === clauseId)?.decision ?? null
@@ -89,7 +115,7 @@ export function ReviewScreen({ first, runAgain, onFinished, onOpenReport }: Prop
 
   function openClause(clauseId: string) {
     setSelected(clauseId)
-    goToClause(clauseId)
+    requestAnimationFrame(() => goToClause(clauseId))
   }
 
   const notFound = review.rules_not_found ?? []
@@ -107,6 +133,7 @@ export function ReviewScreen({ first, runAgain, onFinished, onOpenReport }: Prop
             </button>
           </div>
         )}
+        {!review.finished_at && <Progress review={review} />}
         <ResultLine review={review} filter={filter} onFilter={pickFilter} />
         {review.cached && (
           <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-ink-soft">
@@ -122,7 +149,7 @@ export function ReviewScreen({ first, runAgain, onFinished, onOpenReport }: Prop
           onOpen={openClause}
         />
 
-        <div className="mt-6">
+        <div ref={sheet} className="relative mt-6 [overflow-anchor:none]">
           {review.preamble && (
             <Row
               edge="top"
@@ -143,7 +170,7 @@ export function ReviewScreen({ first, runAgain, onFinished, onOpenReport }: Prop
               error={errors[clause.clause_id]}
               draft={drafts[clause.clause_id] ?? NO_DRAFT}
               onDraft={(patch) => setDrafts(changeDraft(review.id, clause.clause_id, patch))}
-              onSelect={() => setSelected(clause.clause_id)}
+              onSelect={() => select(clause.clause_id)}
               onShowNote={() => setFilter((f) => (matches(clause, f) ? f : null))}
               onDecide={(request) => decide(clause.clause_id, request)}
             />
@@ -179,7 +206,7 @@ export function ReviewScreen({ first, runAgain, onFinished, onOpenReport }: Prop
   )
 }
 
-/** One strip of the contract sheet, with its note beside it, or under it on a phone. */
+/** One strip of the contract sheet. Its note is placed beside it, or sits under it on a phone. */
 export function Row(props: {
   clause: ReactNode
   note?: ReactNode
@@ -189,20 +216,75 @@ export function Row(props: {
 }) {
   const { clause, note, edge, selected, onSelect } = props
   return (
-    <div className="wide:grid wide:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] wide:gap-x-6">
+    <div data-row data-selected={selected || undefined}>
       <div
-        className={`border-x border-line px-4 py-3 wide:px-10 ${edge === 'top' ? 'rounded-t border-t wide:pt-8' : ''} ${
+        className={`border-x border-line px-4 py-3 wide:w-[60%] wide:px-10 ${edge === 'top' ? 'rounded-t border-t wide:pt-8' : ''} ${
           edge === 'bottom' ? 'rounded-b border-b wide:pb-8' : ''
-        } ${selected ? 'bg-picked outline-2 -outline-offset-2 outline-action' : 'bg-sheet'}`}
+        } ${selected ? 'bg-picked outline-2 -outline-offset-2 outline-action' : 'bg-sheet hover:bg-picked'}`}
         onClick={onSelect && (() => window.getSelection()?.isCollapsed !== false && onSelect())}
       >
         {clause}
       </div>
       {note && (
-        <div className="py-3" onClick={onSelect} onFocus={onSelect}>
+        <div data-note className="py-2 wide:absolute wide:right-0 wide:w-[calc(40%-24px)] wide:py-0" onClick={onSelect}>
           {note}
         </div>
       )}
+    </div>
+  )
+}
+
+const GAP = 12
+
+/**
+ * Places the notes in the margin, like comments in a document. The open note lines up
+ * with its clause and the others move up or down to make room, so the contract has no gaps.
+ */
+function placeNotes(sheet: HTMLElement) {
+  const wide = window.matchMedia('(min-width: 900px)').matches
+  const items = [...sheet.querySelectorAll<HTMLElement>('[data-row]')].flatMap((row) => {
+    const note = row.querySelector<HTMLElement>('[data-note]')
+    return note && note.offsetHeight > 0
+      ? [{ note, open: row.dataset.selected !== undefined, at: row.offsetTop + 8, height: note.offsetHeight, top: 0 }]
+      : []
+  })
+  if (!wide) {
+    items.forEach(({ note }) => (note.style.top = ''))
+    sheet.style.minHeight = ''
+    return
+  }
+  const open = Math.max(0, items.findIndex((i) => i.open))
+  if (items[open]) items[open].top = items[open].at
+  for (let i = open - 1; i >= 0; i--) items[i].top = Math.min(items[i].at, items[i + 1].top - GAP - items[i].height)
+  // Not enough room above: start at the top and push the rest down.
+  let floor = 0
+  items.forEach((item, i) => {
+    item.top = Math.max(i > open ? item.at : item.top, floor)
+    floor = item.top + item.height + GAP
+  })
+  items.forEach(({ note, top }) => (note.style.top = `${top}px`))
+  sheet.style.minHeight = `${floor}px`
+}
+
+function Progress({ review }: { review: Review }) {
+  const all = review.clauses.filter(isDecidable)
+  const done = all.filter((c) => c.decision).length
+  if (all.length === 0) return null
+  return (
+    <div className="mb-4 flex items-center gap-4">
+      <div
+        role="progressbar"
+        aria-label="Clauses decided"
+        aria-valuemin={0}
+        aria-valuemax={all.length}
+        aria-valuenow={done}
+        className="h-1.5 flex-1 overflow-hidden rounded bg-line"
+      >
+        <div className="h-full bg-action" style={{ width: `${(done / all.length) * 100}%` }} />
+      </div>
+      <p className="font-medium">
+        {done} of {all.length} decided
+      </p>
     </div>
   )
 }

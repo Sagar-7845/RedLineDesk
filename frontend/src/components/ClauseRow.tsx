@@ -70,7 +70,6 @@ export function ClauseRow(props: Props) {
               id={clauseDomId(clause.clause_id)}
               className="rounded text-left font-serif text-17 font-semibold"
               onClick={onSelect}
-              onFocus={onSelect}
             >
               {sameHeading ? before.slice(0, cut).trim() : clause.heading || `Clause ${clause.clause_id}`}
             </button>
@@ -82,6 +81,9 @@ export function ClauseRow(props: Props) {
       }
       note={
         <div className={hideNote ? 'hidden' : undefined}>
+          {!selected ? (
+            <ShortNote {...props} />
+          ) : (
           <Note
             {...props}
             openTraps={openTraps}
@@ -93,6 +95,7 @@ export function ClauseRow(props: Props) {
               })
             }
           />
+          )}
         </div>
       }
     />
@@ -106,6 +109,110 @@ const STATUS = {
   not_covered: 'Not checked by any rule',
 }
 const SEVERITY = { negotiate: 'Negotiate', escalate: 'Escalate' }
+
+const small = 'btn min-h-9 px-3 py-1'
+
+/** A clause that is not open: its status, one line, and what can be done at once. */
+function ShortNote({ clause, locked, saving, error, draft, onSelect, onDraft, onDecide }: Props) {
+  const { status, severity, decision } = clause
+  const traps = trapsOf(clause).length
+  const reason =
+    clause.findings.find((f) => f.status !== 'compliant')?.reason ??
+    (traps > 0
+      ? passesButHides(clause)
+        ? 'The numbers pass, but the meaning may not.'
+        : trapsOf(clause)[0].harm
+      : status === 'compliant'
+        ? clause.findings[0]?.reason
+        : (clause.uncovered_terms[0]?.why_it_matters ?? 'No playbook rule covers this clause. Read it yourself.'))
+  const outcome = decision && {
+    accept: clause.proposed_text ? 'Accepted' : 'Kept as written',
+    edit: 'Edited',
+    reject: 'Rejected',
+    escalate: 'Escalated',
+  }[decision.action]
+  const quick = status === 'suggested' && clause.proposed_text && Object.keys(draft).length === 0
+
+  return (
+    <article
+      aria-label={`Note on ${clause.heading || `clause ${clause.clause_id}`}`}
+      className="card cursor-pointer p-3 hover:border-action"
+    >
+      <p className="flex flex-wrap items-center gap-x-3">
+        <span
+          className={`font-semibold ${status === 'needs_you' && !decision ? 'rounded bg-ask-soft px-2 text-ask' : ''}`}
+        >
+          {outcome ?? STATUS[status]}
+        </span>
+        {!decision && severity && needsAction(clause) && <span className="font-medium">{SEVERITY[severity]}</span>}
+        {traps > 0 && !decision && (
+          <span className="text-13 text-ink-soft">
+            {traps} hidden {traps === 1 ? 'meaning' : 'meanings'}
+          </span>
+        )}
+      </p>
+      <p className="mt-1 truncate text-ink-soft" title={reason}>
+        {reason}
+      </p>
+      {error && (
+        <p role="alert" className="notice mt-2">
+          {error}
+        </p>
+      )}
+      <div className="mt-2 flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
+        {!locked && decision && (
+          <button
+            type="button"
+            className="link py-1"
+            aria-disabled={saving}
+            onClick={() => !saving && onDecide({ action: 'undo', final_text: null, answer: null })}
+          >
+            Undo
+          </button>
+        )}
+        {!locked && !decision && quick && (
+          <>
+            <button
+              type="button"
+              className={`${small} btn-main`}
+              disabled={saving}
+              onClick={() => onDecide({ action: 'accept', final_text: clause.proposed_text, answer: null })}
+            >
+              Accept
+            </button>
+            <button
+              type="button"
+              className={small}
+              onClick={() => {
+                onDraft({ edit: clause.proposed_text! })
+                onSelect()
+              }}
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              className={small}
+              disabled={saving}
+              onClick={() => onDecide({ action: 'reject', final_text: null, answer: null })}
+            >
+              Reject
+            </button>
+          </>
+        )}
+        <button type="button" className={!locked && !decision && !quick && isDecidable(clause) ? small : 'link py-1'} onClick={onSelect}>
+          {locked || decision || quick || !isDecidable(clause)
+            ? 'Details'
+            : Object.keys(draft).length > 0
+              ? 'Continue'
+              : clause.proposed_text
+                ? 'Answer'
+                : 'Decide'}
+        </button>
+      </div>
+    </article>
+  )
+}
 
 interface NoteProps extends Props {
   openTraps: ReadonlySet<number>
