@@ -112,6 +112,42 @@ def test_groq_schema_rejection_is_a_bad_answer():
     assert "secret" not in str(e.value)
 
 
+def slip(text):
+    return httpx.Response(400, json={"error": {"code": "json_validate_failed", "failed_generation": text}})
+
+
+ITEM = '{"clause_id": "%d", "edits": [], "proposed_text": "t"}'
+
+
+@pytest.mark.parametrize("text", [
+    '{"clauses": [%s, %s]}' % (ITEM % 1, (ITEM % 2)[1:]),
+    "[%s, %s]" % (ITEM % 1, ITEM % 2),
+    '[{"clauses": [%s, %s]}]' % (ITEM % 1, ITEM % 2),
+])
+def test_a_bracket_slip_is_fixed(text):
+    c, sent, _ = client(slip(text))
+    answer = ask(c)
+    assert [x.clause_id for x in answer.data.clauses] == ["1", "2"]
+    assert len(sent) == 1 and "bracket slip" in answer.note and answer.tokens > 0
+
+
+@pytest.mark.parametrize("text", [
+    '{"clauses": [%s, {"clause_id": "2", "edits": []' % (ITEM % 1), "[]", '["1"]', '{"clauses": [{"clause_id": "1"}]}'])
+def test_a_cut_off_or_wrong_answer_is_never_fixed(text):
+    c, sent, _ = client(slip(text), slip(text), slip(text))
+    with pytest.raises(LLMError):
+        ask(c)
+    assert len(sent) == 3
+
+
+def test_a_fixed_answer_must_still_cover_every_clause():
+    def reject(answer):
+        raise ValueError("answer skipped a clause")
+    c, _, _ = client(*[slip("[%s]" % (ITEM % 1)) for _ in range(3)])
+    with pytest.raises(LLMError):
+        ask(c, validate=reject)
+
+
 def test_cut_off_or_incomplete_answer_is_a_failure():
     def reject(answer):
         raise ValueError("answer skipped a clause")

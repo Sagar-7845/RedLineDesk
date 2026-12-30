@@ -9,6 +9,8 @@ MARKER = re.compile(
 )
 OPENING = re.compile(r"\b(entered into|by and between|is made|is between|between .+ and )\b", re.I | re.S)
 TITLE_WORDS = re.compile(r"\b(agreement|contract|terms|addendum|order|statement of work)\b", re.I)
+# A heading on the same line as its clause: "Fees and Payment. Customer shall pay..."
+RUN_IN = re.compile(r"^[ \t]*([^.:\n]{3,60})[.:][ \t]+(?=[\"'\u201c(]?[A-Z])\S", re.M)
 SMALL_WORDS = {"and", "or", "of", "the", "to", "for", "in", "on", "a", "an", "by", "with"}
 LONGEST_PREAMBLE = 2500  # more text than this before "1." means the numbers are not the clauses
 
@@ -83,6 +85,11 @@ def _blocks(text: str):
     return [(m.start(), m[0]) for m in re.finditer(r"\S(?:.|\n(?![ \t]*\n))*", text)]
 
 
+def starts_with_heading(line: str) -> bool:
+    m = RUN_IN.match(line)
+    return bool(m and _is_heading(m[1]))
+
+
 def _is_heading(line: str) -> bool:
     line = line.strip()
     words = re.findall(r"[^\W\d_]+", line)
@@ -92,12 +99,14 @@ def _is_heading(line: str) -> bool:
 
 
 def _headings(text: str):
-    found = []
+    run_in = {m.start(1): m[1].strip() for m in RUN_IN.finditer(text) if _is_heading(m[1])}
+    found = dict(run_in)
     for start, block in _blocks(text):
         line = block.split("\n", 1)[0]
         if _is_heading(line):
-            found.append((start, line.strip().rstrip(":")))
-    if found and not text[: found[0][0]].strip():
+            found[start] = line.strip().rstrip(":")
+    found = sorted(found.items())
+    if found and not text[: found[0][0]].strip() and found[0][0] not in run_in:
         # The first heading is the title, unless it already opens a real clause.
         body = text[found[0][0] + len(found[0][1]): found[1][0] if len(found) > 1 else len(text)]
         if not body.strip() or OPENING.search(body) or TITLE_WORDS.search(found[0][1]):

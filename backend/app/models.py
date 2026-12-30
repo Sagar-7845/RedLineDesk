@@ -39,6 +39,23 @@ class UncoveredTerm(BaseModel):
     why_it_matters: str
 
 
+TrapKind = Literal["hidden_exception", "one_sided_control", "weak_promise", "silence_as_consent", "override",
+                   "blocked_right", "narrowed_definition"]
+
+
+class Trap(BaseModel):
+    """Wording that means something other than it seems to. It never changes the contract or the draft."""
+    kind: TrapKind
+    quote: str
+    looks_like: str
+    really_means: str
+    harm: str
+    example: str
+    who_benefits: Literal["vendor", "customer", "unclear"]
+    safer_words: str | None
+    rule_id: str | None
+
+
 class ClauseResult(BaseModel):
     clause_id: str
     heading: str
@@ -49,6 +66,7 @@ class ClauseResult(BaseModel):
     question: str | None
     findings: list[Finding]
     uncovered_terms: list[UncoveredTerm]
+    traps: list[Trap]
 
 
 class RuleNotFound(BaseModel):
@@ -105,6 +123,27 @@ class ReaderClause(Answer):
 
 class ReaderAnswer(Answer):
     clauses: list[ReaderClause]
+
+
+class TrapAnswer(Answer):
+    kind: TrapKind
+    quote: str
+    looks_like: str
+    really_means: str
+    harm: str
+    example: str
+    who_benefits: Literal["vendor", "customer", "unclear"]
+    safer_words: str | None
+    rule_id: RuleId | None
+
+
+class MeaningClause(Answer):
+    clause_id: str
+    traps: list[TrapAnswer]
+
+
+class MeaningAnswer(Answer):
+    clauses: list[MeaningClause]
 
 
 class Edit(Answer):

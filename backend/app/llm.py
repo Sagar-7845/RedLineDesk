@@ -2,6 +2,7 @@
 
 Errors and logs never include the key, the prompt or the answer text."""
 import json
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -62,6 +63,24 @@ def strict_schema(model: type[BaseModel]) -> dict:
     return clean(raw)
 
 
+def fix_brackets(text: str) -> str:
+    """Undoes the two bracket slips the small model makes. The words and figures are never touched,
+    and the result still has to pass the full schema check."""
+    # Slip 1: "{" is missing before a clause. clause_id is always the first key, so it can never follow "},".
+    text = re.sub(r'([}\]]\s*,\s*)("clause_id"\s*:)', r"\1{\2", text)
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return text
+    # Slip 2: the answer is a list, either of the clauses or of the whole answer.
+    if isinstance(data, list) and data and all(isinstance(d, dict) for d in data):
+        if all(set(d) == {"clauses"} and isinstance(d["clauses"], list) for d in data):
+            data = {"clauses": [c for d in data for c in d["clauses"]]}
+        elif all("clause_id" in d for d in data):
+            data = {"clauses": data}
+    return json.dumps(data)
+
+
 class _Pacer:
     """Keeps one model under its tokens-per-minute limit. Groq refills the limit all the time, not once a minute."""
 
@@ -105,7 +124,7 @@ class GroqClient:
             try:
                 answer = self._call(agent, current, system, user, schema, max_tokens, validate)
                 if reasons:
-                    answer.note = f" (earlier attempts failed: {'; '.join(reasons)})"
+                    answer.note += f" (earlier attempts failed: {'; '.join(reasons)})"
                 return answer
             except _Retryable as e:
                 reasons.append(str(e))
@@ -148,7 +167,12 @@ class GroqClient:
         if response.status_code != 200:
             code = _error_code(response)
             if code == "json_validate_failed":
-                raise _BadAnswer("answer was cut off or did not match the schema")  # Groq uses one code for both
+                # Groq uses one code for a cut-off answer, a wrong shape and a bracket slip.
+                data = _rescue(response, schema, validate)
+                if data is None:
+                    raise _BadAnswer("answer was cut off or did not match the schema")
+                return LLMAnswer(data, model, booked - max_tokens + len(data.model_dump_json()) // 4,
+                                 " (fixed a bracket slip)")
             raise LLMError(f"The {agent} step was refused by Groq (HTTP {response.status_code}, {code}).")
 
         try:
@@ -178,6 +202,17 @@ def _retry_after(response: httpx.Response) -> float:
         return float(response.headers["retry-after"])
     except (KeyError, ValueError):
         return DEFAULT_WAIT
+
+
+def _rescue(response: httpx.Response, schema: type[BaseModel], validate):
+    """The rejected answer, if fixing its brackets makes it fully valid. Otherwise None."""
+    try:
+        data = schema.model_validate_json(fix_brackets(response.json()["error"]["failed_generation"]), strict=True)
+        if validate:
+            validate(data)
+        return data
+    except (ValueError, KeyError, TypeError):  # Pydantic's ValidationError is a ValueError
+        return None
 
 
 def _error_code(response: httpx.Response) -> str:

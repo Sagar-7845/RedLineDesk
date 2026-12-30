@@ -243,7 +243,7 @@ def test_progress_events():
     events = []
     review(payment_llm(), events=events)
     ended = [e for e in events if e.status == "done"]
-    assert {e.step for e in ended} == {"Split clauses", "Reader", "Second Reader", "Check playbook", "Drafter",
+    assert {e.step for e in ended} == {"Split clauses", "Reader", "Second Reader", "Check playbook", "Meaning Reader", "Drafter",
                                        "Critic", "Recheck", "Route"}
     assert all(e.started_at and e.ended_at and e.duration_ms is not None and e.result for e in ended)
     assert len(events) == 2 * len(ended)

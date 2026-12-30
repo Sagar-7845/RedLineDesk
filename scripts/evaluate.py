@@ -63,6 +63,10 @@ def show(saved: dict) -> None:
             for k in f["checks"]:
                 if not k["passed"]:
                     print(f"    failed {k['name']}: {k['detail']}")
+        for t in c.get("traps", []):
+            print(f"  TRAP {t['kind']} (rule {t['rule_id']}, helps {t['who_benefits']}): \"{t['quote']}\"")
+            for part in ("looks_like", "really_means", "harm", "example", "safer_words"):
+                print(f"    {part}: {t[part]}")
         for t in c["uncovered_terms"]:
             print(f"  uncovered: \"{t['quote']}\" - {t['why_it_matters']}")
     print("\nnot found in contract:", ", ".join(r["rule_id"] for r in saved["result"]["rules_not_found"]) or "none")

@@ -94,6 +94,17 @@ def test_new_number_name_or_place_is_caught():
     assert "Delaware" in str(additions("Delaware law governs.", CONTRACT, rule, False))
 
 
+def test_a_clause_number_does_not_allow_a_new_figure():
+    contract = "1. Term. It lasts.\n\n2. Payment. Pay within 30 days."
+    assert additions("2. Payment. Pay within 30 days.", contract, [], False) == []
+    assert additions("2. Payment. Pay within 2 days.", contract, [], False) == ["the number 2"]
+
+
+def test_a_blank_such_as_x_days_is_caught():
+    assert additions("Customer shall pay within X days.", CONTRACT, [], False) == ['the name or term "X"']
+    assert additions("A payment is due.", CONTRACT, [], False) == []
+
+
 def test_only_the_law_clause_may_have_the_blank():
     text = f"This Agreement is governed by the laws of {PLACEHOLDER}."
     assert additions(text, CONTRACT, [], True) == []

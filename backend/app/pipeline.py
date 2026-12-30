@@ -11,14 +11,16 @@ from langgraph.graph import END, START, StateGraph
 
 from . import agents
 from .agents import DraftJob, Problem
-from .checks import additions, normalise, quote_is_real, supported, tidy
+from .checks import additions, figures_in, normalise, quote_is_real, same_words, supported, tidy
 from .llm import LLMError
 from .models import (Check, ClauseResult, CriticClause, Finding, ReaderClause, ReviewResult,
-                     RuleFacts, RuleNotFound, UncoveredTerm)
+                     RuleFacts, RuleNotFound, Trap, TrapAnswer, UncoveredTerm)
 from .playbook import PLACEHOLDER, WORSE, Rule, check, explain, open_question
 from .splitter import SplitContract, split_clauses
 
 MAX_ATTEMPTS = 2
+MAX_TRAPS = 3
+TRAP_QUESTION = "This wording may work against Zycus. How do you want to handle it?"
 
 
 # ---- Progress ----
@@ -104,6 +106,7 @@ class State(TypedDict, total=False):
     models_a: dict[str, str]
     models_b: dict[str, str]
     matches: list[Match]
+    traps: dict[str, list[TrapAnswer]]
     attempt: int
     drafts: dict[str, str]
     to_check: list[str]
@@ -252,7 +255,7 @@ def question_for(match: Match, checks: list[Check]) -> str:
 
 
 def merge_terms(clause_text: str, covered: list[str], *answers: ReaderClause) -> list[UncoveredTerm]:
-    """Terms from both Readers, once each. Drops a term that is not in the clause, or that a finding already quotes."""
+    """Terms from both Readers, once each. Drops a term that is not in the clause, or that a finding or trap already quotes."""
     kept: list[UncoveredTerm] = []
     for term in (t for a in answers for t in a.uncovered_terms):
         quote = normalise(term.quote)
@@ -264,7 +267,29 @@ def merge_terms(clause_text: str, covered: list[str], *answers: ReaderClause) ->
     return kept
 
 
-def route_clause(clause, matches, same_model, recheck, proposed, terms) -> ClauseResult:
+def keep_traps(clause_text: str, contract_text: str, traps: list[TrapAnswer], rules: dict[str, Rule],
+               failed_quotes: list[str]) -> list[Trap]:
+    """Drops a trap whose quote is not in the clause or repeats a failed playbook finding, and safer words that bring in a new number or name."""
+    kept: list[Trap] = []
+    for trap in traps:
+        if not quote_is_real(trap.quote, clause_text) or normalise(trap.quote) in {normalise(k.quote) for k in kept}:
+            continue
+        if any(same_words(trap.quote, quote) for quote in failed_quotes):
+            continue
+        safer = tidy(trap.safer_words or "", clause_text) or None
+        rule_texts = [rules[trap.rule_id].text] if trap.rule_id else []
+        # Safer words replace the quote, so they need one continuous quote and must differ from it.
+        whole = normalise(trap.quote) in normalise(clause_text)
+        if safer and (not whole or normalise(safer) == normalise(trap.quote)
+                      or additions(safer, contract_text, rule_texts, False)
+                      or figures_in(safer) - figures_in(clause_text)):
+            safer = None
+        plain = {k: tidy(v, clause_text) for k, v in trap.model_dump().items() if isinstance(v, str)}
+        kept.append(Trap(**trap.model_dump() | plain | {"safer_words": safer}))
+    return kept[:MAX_TRAPS]
+
+
+def route_clause(clause, matches, same_model, recheck, proposed, terms, traps, rules) -> ClauseResult:
     findings, questions = [], []
     for m in matches:
         checks = four_checks(m, clause.text, same_model, recheck)
@@ -277,11 +302,15 @@ def route_clause(clause, matches, same_model, recheck, proposed, terms) -> Claus
     statuses = {f.status for f in findings}
     status = next((s for s in ("needs_you", "suggested", "compliant") if s in statuses), "not_covered")
     levels = {f.severity for f in findings if f.status != "compliant"}
+    if traps:
+        status = "needs_you"
+        levels |= {rules[t.rule_id].severity if t.rule_id else "negotiate" for t in traps}
+        questions.append(TRAP_QUESTION)
     severity = next((s for s in ("escalate", "negotiate") if s in levels), None)
     return ClauseResult(clause_id=clause.clause_id, heading=clause.heading, original_text=clause.text,
                         proposed_text=proposed, status=status, severity=severity,
                         question=" ".join(dict.fromkeys(questions)) or None,
-                        findings=findings, uncovered_terms=terms)
+                        findings=findings, uncovered_terms=terms, traps=traps)
 
 
 # ---- Graph ----
@@ -310,11 +339,21 @@ def build_graph(llm, rules: dict[str, Rule], models: tuple[str, str], reporter: 
             matches = match_rules(state["contract"], state["readings_a"], state["readings_b"], rules)
             open_ = sum(m.verdict != "pass" for m in matches)
             done(result=f"{open_} of {len(matches)} rule matches need work")
-        if not open_:
-            for name in ("Drafter", "Critic", "Recheck"):
-                reporter.send(StepEvent(name, "skipped", started_at=_now(), result="Nothing to rewrite"))
         return {"matches": matches, "attempt": 0, "drafts": {}, "critiques": {}, "rechecks": {},
                 "drafted_by": {}, "checked_by": {}}
+
+    def meaning_reader(state: State):
+        contract = state["contract"]
+        reported: dict[str, list[str]] = {}
+        for m in state["matches"]:
+            if m.verdict != "pass":
+                reported.setdefault(m.clause_id, []).append(explain(m.rule, m.facts))
+        traps = agents.find_traps(llm, reporter, model=primary, preamble=contract.preamble,
+                                  clauses=contract.clauses, rules=rules, reported=reported)
+        if all(m.verdict == "pass" for m in state["matches"]):
+            for name in ("Drafter", "Critic", "Recheck"):
+                reporter.send(StepEvent(name, "skipped", started_at=_now(), result="Nothing to rewrite"))
+        return {"traps": traps}
 
     def jobs(state: State, only=None) -> list[DraftJob]:
         out = []
@@ -365,10 +404,14 @@ def build_graph(llm, rules: dict[str, Rule], models: tuple[str, str], reporter: 
                 cid = c.clause_id
                 a, b = state["readings_a"][cid], state["readings_b"][cid]
                 found = [m for m in matches if m.clause_id == cid]
+                traps = keep_traps(c.text, state["text"], state["traps"][cid], rules,
+                                   [m.quote for m in found if m.verdict != "pass"])
+                shown = [m.quote for m in found] + [t.quote for t in traps]
                 clauses.append(route_clause(
                     c, found,
                     state["models_a"][cid] == state["models_b"][cid],
-                    state["rechecks"].get(cid), state["drafts"].get(cid), merge_terms(c.text, [m.quote for m in found], a, b)))
+                    state["rechecks"].get(cid), state["drafts"].get(cid), merge_terms(c.text, shown, a, b),
+                    traps, rules))
             seen = {m.rule.id for m in matches}
             result = ReviewResult(
                 title=contract.title, preamble=contract.preamble, clauses=clauses,
@@ -389,14 +432,15 @@ def build_graph(llm, rules: dict[str, Rule], models: tuple[str, str], reporter: 
     graph.add_node("split", split)
     graph.add_node("reader", reader("Reader", primary, "readings_a", "models_a"))
     graph.add_node("second_reader", reader("Second Reader", second, "readings_b", "models_b"))
-    for name, node in (("check_playbook", check_playbook), ("drafter", drafter), ("critic", critic),
+    for name, node in (("check_playbook", check_playbook), ("meaning_reader", meaning_reader), ("drafter", drafter), ("critic", critic),
                        ("recheck", recheck), ("route", route)):
         graph.add_node(name, node)
     graph.add_edge(START, "split")
     graph.add_edge("split", "reader")
     graph.add_edge("split", "second_reader")
     graph.add_edge(["reader", "second_reader"], "check_playbook")
-    graph.add_conditional_edges("check_playbook", after_check, ["drafter", "route"])
+    graph.add_edge("check_playbook", "meaning_reader")
+    graph.add_conditional_edges("meaning_reader", after_check, ["drafter", "route"])
     graph.add_edge("drafter", "critic")
     graph.add_edge("critic", "recheck")
     graph.add_conditional_edges("recheck", after_recheck, ["drafter", "route"])

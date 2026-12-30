@@ -1,0 +1,10 @@
+SOFTWARE SERVICES AGREEMENT
+
+This Agreement is entered into between Brightwell Systems Ltd. ("Vendor") and Zycus Inc. ("Customer").
+
+Term and Termination. Either party may terminate for convenience upon 60 days' written notice. A notice from Customer takes effect only once Vendor confirms it in writing.
+Fees and Payment. Customer shall pay all invoiced amounts within 45 days of receipt. An invoice that Customer does not dispute on the day it is received is deemed accepted in full.
+Data Ownership. All data processed under this Agreement remains the property of Customer. Data does not include insights or any output derived from Customer's records.
+Service Levels. Vendor shall use reasonable efforts to keep the services available. Vendor may change or withdraw any service at its sole discretion.
+Order of Terms. Notwithstanding anything in this Agreement, Vendor's online policies, as updated from time to time, shall prevail.
+Confidentiality. Each party shall protect the other party's confidential information using reasonable care.

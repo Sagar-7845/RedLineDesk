@@ -1,13 +1,15 @@
-"""The four agents: their prompts, batching, and checks that every clause was answered."""
+"""The five agents: their prompts, batching, and checks that every clause was answered."""
 import hashlib
 import json
 from dataclasses import dataclass
 
-from .models import CriticAnswer, CriticClause, DrafterAnswer, ReaderAnswer, ReaderClause
+from .models import (CriticAnswer, CriticClause, DrafterAnswer, MeaningAnswer, ReaderAnswer, ReaderClause,
+                     TrapAnswer)
 from .playbook import PLACEHOLDER, Rule
 from .splitter import Clause
 
 READER_BATCH_CHARS = 10_000
+MEANING_BATCH_CHARS = 6_000
 DRAFTER_BATCH_CHARS = 6_000
 CRITIC_BATCH_CHARS = 4_000
 CONTEXT_CHARS = 1_500
@@ -121,6 +123,63 @@ Return every clause_id exactly once, with empty lists when there is nothing to r
             results[clause.clause_id] = clause
             models[clause.clause_id] = answer.model
     return results, models
+
+
+def find_traps(llm, reporter, *, model: str, preamble: str, clauses: list[Clause],
+               rules: dict[str, Rule], reported: dict[str, list[str]]) -> dict[str, list[TrapAnswer]]:
+    """reported holds what the playbook check already found in each clause, so it is not found twice."""
+    system = f"""You help Zycus Inc. notice contract wording that means something other than it seems to. Your reader is a busy person who is not a lawyer. You never rewrite the contract.
+
+{DATA_WARNING}
+
+Use the opening paragraph to see which party Zycus is. Read each clause as a whole, because one sentence can cancel or shrink what another gives.
+
+A trap is wording that quietly takes away something the clause seems to give Zycus, or quietly gives the other side power over it. Kinds:
+- hidden_exception: a carve-out that empties the main promise
+- one_sided_control: one side alone can decide or change something that matters
+- weak_promise: it sounds like a duty, but nothing firm is owed
+- silence_as_consent: doing nothing counts as agreeing
+- override: other terms win over what is written here
+- blocked_right: a right exists, but a condition stops Zycus from using it
+- narrowed_definition: a word is given a smaller meaning than a reader expects
+Words such as "only", "unless", "deemed", "may", "sole discretion", "notwithstanding" and "does not include" are hints, not proof. Judge the effect on Zycus.
+
+Do not over-report:
+- Report only real harm to Zycus. Most clauses have no trap, and an empty list is a good answer.
+- Wording that binds or helps both sides equally, or that is a normal legal standard for both, is not a trap.
+- A term that openly says what it does, such as a short period, a low cap, a one-way duty or who owns something, is not a trap, however harsh it is. Another step checks those.
+- Problems listed below as already reported are known. Do not report them again in other words. Report only a separate hidden problem in that clause.
+- At most three traps a clause, worst first. Report each problem once.
+
+For each trap:
+- quote: the exact words that cause the harm, copied character for character. One continuous passage inside one sentence, no "...".
+- looks_like: what a busy reader would think it says.
+- really_means: what it actually allows or blocks, and who gains the power.
+- harm: what it could cost Zycus, such as money, time, data or the right to leave. Say "could".
+- example: a short real-life situation that starts with "For example" and shows the harm to Zycus. No amounts, dates, lengths of time or names that are not in the clause.
+- who_benefits: the side that gains.
+- safer_words: fair words that can replace exactly the quote, so the sentence still reads well. Call the parties what the contract calls them, such as Customer or Vendor. No new numbers, names or places. Null if words alone cannot fix it.
+- rule_id: the one on the same subject, or null: {", ".join(rules)}.
+Write simple English, one or two short, full sentences in each field.
+
+Return every clause_id exactly once, with an empty traps list when there is nothing to report.
+{_shape("clause_id, traps")}"""
+    results = {}
+    groups = batches(clauses, lambda c: len(c.text), MEANING_BATCH_CHARS)
+    for number, group in enumerate(groups, 1):
+        data = {"opening": preamble[:CONTEXT_CHARS],
+                "clauses": [{"clause_id": c.clause_id, "text": c.text} for c in group]}
+        known = [f"Already reported in clause {c.clause_id}: {' '.join(reported[c.clause_id])}"
+                 for c in group if reported.get(c.clause_id)]
+        with reporter.step("Meaning Reader", number, len(groups), model) as done:
+            answer = llm.complete(agent="Meaning Reader", model=model, system=system,
+                                  user="\n".join(known + [wrap(data)]), schema=MeaningAnswer,
+                                  max_tokens=min(4500, 3000 + sum(len(c.text) for c in group) // 4),
+                                  validate=_answers_every_clause([c.clause_id for c in group]))
+            found = sum(len(c.traps) for c in answer.data.clauses)
+            done(model=answer.model, tokens=answer.tokens, result=f"{found} possible hidden meanings" + answer.note)
+        results |= {c.clause_id: c.traps for c in answer.data.clauses}
+    return results
 
 
 def draft(llm, reporter, *, model: str, attempt: int, preamble: str, jobs: list[DraftJob]) -> tuple[dict[str, str], dict[str, str]]:

@@ -32,16 +32,17 @@ PDF upload will be tested live, so it must work on files we have never seen.
 ## Pipeline
 | # | Step | Type | Job |
 | --- | --- | --- | --- |
-| 1 | split_clauses | Tool | Split numbered clauses. If clauses are not numbered, split by headings, then by paragraphs. Keep the exact text and character offsets. The title and opening paragraph are kept apart as the preamble. |
+| 1 | split_clauses | Tool | Split numbered clauses. If clauses are not numbered, split by headings (alone on a line, or at the start of the clause), then by paragraphs. Keep the exact text and character offsets. The title and opening paragraph are kept apart as the preamble. |
 | 2 | Reader | Agent, PRIMARY_MODEL | For each clause, extract facts and an exact quote for each playbook rule. List terms no rule covers. |
 | 3 | Second Reader | Agent, SECOND_MODEL | Same job on a different model. Never sees the first Reader's output. |
 | 4 | check_playbook | Tool | Look up each rule and compare the facts in plain Python. Returns pass, deviation or unclear. |
-| 5 | Drafter | Agent, PRIMARY_MODEL | Write the full replacement clause for each clause with a deviation or unclear result. Change only what the rule needs. |
-| 6 | Critic | Agent, SECOND_MODEL | Read the proposed clause from scratch, extract its facts again, and list each change in meaning with the rule that needed it, or none. |
-| 7 | recheck | Tool | Run check_playbook on the Critic's facts. If it fails, return to the Drafter once with the reason. |
-| 8 | route | Tool | Apply the four checks below. |
+| 5 | Meaning Reader | Agent, PRIMARY_MODEL | Read every clause and list wording that means something other than it seems to. It never changes the contract or proposed_text. |
+| 6 | Drafter | Agent, PRIMARY_MODEL | Write the full replacement clause for each clause with a deviation or unclear result. Change only what the rule needs. |
+| 7 | Critic | Agent, SECOND_MODEL | Read the proposed clause from scratch, extract its facts again, and list each change in meaning with the rule that needed it, or none. |
+| 8 | recheck | Tool | Run check_playbook on the Critic's facts. If it fails, return to the Drafter once with the reason. |
+| 9 | route | Tool | Apply the four checks below. |
 
-Steps 2 and 3 run in parallel. Steps 5 to 7 form a loop with at most one retry. Build it as a LangGraph graph. Skip steps 5 to 7 when nothing needs fixing. Every step reports its start, end, time and result through a callback. Send all clauses in one call per agent, because the free tier limits requests and tokens per minute (about 8,000 tokens a minute per model). If a contract is too big for one call, split it into batches of whole clauses, pace them within Groq's request and token limits, and merge the results before check_playbook. A rule is "not found in contract" only if no batch found it. If any batch fails, the review fails. For long contracts, the screen shows progress for each batch, for example "Reader: batch 2 of 5".
+Steps 2 and 3 run in parallel. Steps 6 to 8 form a loop with at most one retry. Build it as a LangGraph graph. Skip steps 6 to 8 when nothing needs fixing. Every step reports its start, end, time and result through a callback. Send all clauses in one call per agent, because the free tier limits requests and tokens per minute (about 8,000 tokens a minute per model). If a contract is too big for one call, split it into batches of whole clauses, pace them within Groq's request and token limits, and merge the results before check_playbook. A rule is "not found in contract" only if no batch found it. If any batch fails, the review fails. For long contracts, the screen shows progress for each batch, for example "Reader: batch 2 of 5".
 
 A person then accepts, edits or rejects each finding. Nothing is accepted automatically. Decisions are database rows, not graph state, so a restart loses nothing.
 
@@ -62,10 +63,12 @@ Each reading is {clause_id, rule_id, facts, quote}. Also return uncovered_terms:
 
 ## Output shape
 The backend and frontend share these exact names.
-- Clause result: clause_id, heading, original_text, proposed_text (or null), status, severity (or null), question (or null), findings, uncovered_terms
+- Clause result: clause_id, heading, original_text, proposed_text (or null), status, severity (or null), question (or null), findings, uncovered_terms, traps
 - Finding: rule_id, rule_text, verdict, status, severity, reason, quote, checks, reader_a, reader_b
 - Check: name, passed, detail
 - Uncovered term: quote, why_it_matters
+- Trap: kind, quote, looks_like, really_means, harm, example, who_benefits (vendor, customer, unclear), safer_words (or null), rule_id (or null)
+- kind: hidden_exception, one_sided_control, weak_promise, silence_as_consent, override, blocked_right, narrowed_definition
 - verdict: pass, deviation, unclear
 - status: suggested, needs_you, compliant, not_covered
 - severity: negotiate, escalate
@@ -96,6 +99,8 @@ The whole review is {title, preamble, clauses, rules_not_found}. rules_not_found
 - compliant: pass, the quote is real and the Readers agree. If either fails, needs_you.
 - not_covered: a term no rule covers, or a clause with no matching rule. The label says "No rule covers this". It never says approved.
 
+Traps: a clause with a trap is needs_you, whatever its rules say. The agent is told what the playbook check already reported, and gets rule names but not rule texts, so it does not repeat findings. Python drops a trap whose quote is not in the clause or repeats a failed finding, keeps at most three a clause, and sets safer_words to null if it adds a new number or name. The severity is that of the related rule, or negotiate if there is none. The question "This wording may work against Zycus. How do you want to handle it?" is added after any playbook question. A failed Meaning Reader call fails the review.
+
 Severity is separate from status: negotiate or escalate, read from playbook.json. Status says how sure we are. Severity says how serious it is.
 
 ## LLM calls
@@ -103,7 +108,7 @@ Severity is separate from status: negotiate or escalate, read from playbook.json
 - Use response_format json_schema with strict true. Every property is in required, every object has additionalProperties false, and optional values use a union with null.
 - temperature 0, reasoning_effort low. Set a maximum output size on every call. Prompt plus maximum output must stay under 8,000 tokens. Larger contracts use more batches, not bigger calls.
 - Timeout from LLM_TIMEOUT_SECONDS. On a timeout, 429 or 5xx, wait (respect retry-after, at most 20 seconds) and retry once, then fall back to the other model once. If the two Readers end up on the same model, record it and mark "Readers agree" as failed.
-- Validate every response with Pydantic. An invalid response counts as a failed attempt, so it gets the same one retry and then the other model. It is never read as compliant.
+- Validate every response with Pydantic. An invalid response counts as a failed attempt, so it gets the same one retry and then the other model. It is never read as compliant. Code repairs only two bracket slips of the small model (a missing "{" before a clause, or a list around the answer), and the result must still pass the full check.
 - If a step still fails, the review status is failed, with a plain message. Never show partial results as finished.
 
 ## Data

@@ -1,7 +1,7 @@
 {
   "sample": "northwind",
-  "seconds": 17.8,
-  "tokens": 14112,
+  "seconds": 75.0,
+  "tokens": 22411,
   "steps": [
     {
       "step": "Split clauses",
@@ -12,22 +12,9 @@
       "model": null,
       "tokens": 0,
       "result": "8 clauses",
-      "started_at": "2026-12-30T12:35:37.455+00:00",
-      "ended_at": "2026-12-30T12:35:37.455+00:00",
+      "started_at": "2026-12-30T13:20:01.565+00:00",
+      "ended_at": "2026-12-30T13:20:01.566+00:00",
       "duration_ms": 0
-    },
-    {
-      "step": "Second Reader",
-      "status": "done",
-      "batch": 1,
-      "batch_count": 1,
-      "attempt": 1,
-      "model": "openai/gpt-oss-20b",
-      "tokens": 3704,
-      "result": "7 rule matches in 8 clauses",
-      "started_at": "2026-12-30T12:35:37.476+00:00",
-      "ended_at": "2026-12-30T12:35:39.685+00:00",
-      "duration_ms": 2203
     },
     {
       "step": "Reader",
@@ -36,11 +23,24 @@
       "batch_count": 1,
       "attempt": 1,
       "model": "openai/gpt-oss-120b",
-      "tokens": 3679,
+      "tokens": 3712,
       "result": "7 rule matches in 8 clauses",
-      "started_at": "2026-12-30T12:35:37.461+00:00",
-      "ended_at": "2026-12-30T12:35:39.877+00:00",
-      "duration_ms": 2422
+      "started_at": "2026-12-30T13:20:01.576+00:00",
+      "ended_at": "2026-12-30T13:20:04.186+00:00",
+      "duration_ms": 2609
+    },
+    {
+      "step": "Second Reader",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": "openai/gpt-oss-20b",
+      "tokens": 3315,
+      "result": "7 rule matches in 8 clauses (earlier attempts failed: answer was cut off or did not match the schema)",
+      "started_at": "2026-12-30T13:20:01.585+00:00",
+      "ended_at": "2026-12-30T13:20:25.726+00:00",
+      "duration_ms": 24140
     },
     {
       "step": "Check playbook",
@@ -51,9 +51,22 @@
       "model": null,
       "tokens": 0,
       "result": "7 of 7 rule matches need work",
-      "started_at": "2026-12-30T12:35:39.878+00:00",
-      "ended_at": "2026-12-30T12:35:39.880+00:00",
+      "started_at": "2026-12-30T13:20:25.726+00:00",
+      "ended_at": "2026-12-30T13:20:25.728+00:00",
       "duration_ms": 0
+    },
+    {
+      "step": "Meaning Reader",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": "openai/gpt-oss-120b",
+      "tokens": 3601,
+      "result": "0 possible hidden meanings (earlier attempts failed: answer skipped, repeated or invented a clause)",
+      "started_at": "2026-12-30T13:20:25.729+00:00",
+      "ended_at": "2026-12-30T13:20:26.716+00:00",
+      "duration_ms": 985
     },
     {
       "step": "Drafter",
@@ -62,11 +75,11 @@
       "batch_count": 1,
       "attempt": 1,
       "model": "openai/gpt-oss-120b",
-      "tokens": 2811,
+      "tokens": 4285,
       "result": "6 clauses rewritten",
-      "started_at": "2026-12-30T12:35:39.918+00:00",
-      "ended_at": "2026-12-30T12:35:41.703+00:00",
-      "duration_ms": 1781
+      "started_at": "2026-12-30T13:20:26.718+00:00",
+      "ended_at": "2026-12-30T13:20:45.853+00:00",
+      "duration_ms": 19140
     },
     {
       "step": "Critic",
@@ -75,11 +88,11 @@
       "batch_count": 1,
       "attempt": 1,
       "model": "openai/gpt-oss-20b",
-      "tokens": 3918,
+      "tokens": 3890,
       "result": "0 changes no rule needed",
-      "started_at": "2026-12-30T12:35:41.707+00:00",
-      "ended_at": "2026-12-30T12:35:54.851+00:00",
-      "duration_ms": 13140
+      "started_at": "2026-12-30T13:20:45.854+00:00",
+      "ended_at": "2026-12-30T13:20:57.527+00:00",
+      "duration_ms": 11672
     },
     {
       "step": "Recheck",
@@ -89,9 +102,48 @@
       "attempt": 1,
       "model": null,
       "tokens": 0,
-      "result": "6 of 6 rewrites hold",
-      "started_at": "2026-12-30T12:35:54.852+00:00",
-      "ended_at": "2026-12-30T12:35:54.859+00:00",
+      "result": "5 of 6 rewrites hold",
+      "started_at": "2026-12-30T13:20:57.529+00:00",
+      "ended_at": "2026-12-30T13:20:57.534+00:00",
+      "duration_ms": 16
+    },
+    {
+      "step": "Drafter",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 2,
+      "model": "openai/gpt-oss-120b",
+      "tokens": 1361,
+      "result": "1 clauses rewritten",
+      "started_at": "2026-12-30T13:20:57.536+00:00",
+      "ended_at": "2026-12-30T13:21:07.542+00:00",
+      "duration_ms": 10000
+    },
+    {
+      "step": "Critic",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 2,
+      "model": "openai/gpt-oss-20b",
+      "tokens": 2247,
+      "result": "0 changes no rule needed",
+      "started_at": "2026-12-30T13:21:07.544+00:00",
+      "ended_at": "2026-12-30T13:21:15.845+00:00",
+      "duration_ms": 8312
+    },
+    {
+      "step": "Recheck",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 2,
+      "model": null,
+      "tokens": 0,
+      "result": "0 of 1 rewrites hold",
+      "started_at": "2026-12-30T13:21:15.847+00:00",
+      "ended_at": "2026-12-30T13:21:15.848+00:00",
       "duration_ms": 0
     },
     {
@@ -102,9 +154,9 @@
       "attempt": 1,
       "model": null,
       "tokens": 0,
-      "result": "4 suggested, 2 need you",
-      "started_at": "2026-12-30T12:35:54.861+00:00",
-      "ended_at": "2026-12-30T12:35:54.863+00:00",
+      "result": "3 suggested, 3 need you",
+      "started_at": "2026-12-30T13:21:15.850+00:00",
+      "ended_at": "2026-12-30T13:21:15.852+00:00",
       "duration_ms": 0
     }
   ],
@@ -116,7 +168,7 @@
         "clause_id": "1",
         "heading": "Term and Termination",
         "original_text": "1. Term and Termination. This Agreement shall commence on the Effective Date and continue for an initial term of 12 months, automatically renewing for successive 12-month terms unless either party provides written notice of non-renewal at least 10 days prior to the end of the then-current term. Either party may terminate for convenience upon 7 days' written notice.",
-        "proposed_text": "1. Term and Termination. This Agreement shall commence on the Effective Date and continue for an initial term of 12 months, automatically renewing for successive 12-month terms unless either party provides written notice of non-renewal at least 30 days prior to the end of the then-current term, and non-renewal carries no penalty. Either party may terminate for convenience upon 30 days' written notice.",
+        "proposed_text": "1. Term and Termination. This Agreement shall commence on the Effective Date and continue for an initial term of 12 months, automatically renewing for successive 12-month terms unless either party provides written notice of non-renewal at least 30 days prior to the end of the then-current term, and such non-renewal carries no penalty. Either party may terminate for convenience upon 30 days' written notice.",
         "status": "suggested",
         "severity": "negotiate",
         "question": null,
@@ -203,13 +255,14 @@
             "quote": "initial term of 12 months",
             "why_it_matters": "Specifies the fixed initial duration of the agreement."
           }
-        ]
+        ],
+        "traps": []
       },
       {
         "clause_id": "2",
         "heading": "Fees and Payment",
         "original_text": "2. Fees and Payment. Customer shall pay all invoiced amounts within 15 days of receipt. Late payments shall accrue interest at 2% per month.",
-        "proposed_text": "2. Fees and Payment. Customer shall pay all invoiced amounts within 30 days of receipt. Late payments shall accrue interest at 2% per month.",
+        "proposed_text": "2. Fees and Payment. Customer shall pay all invoiced amounts within Net 30 days of receipt. Late payments shall accrue interest at 2% per month.",
         "status": "suggested",
         "severity": "escalate",
         "question": null,
@@ -257,7 +310,8 @@
             "quote": "Late payments shall accrue interest at 2% per month.",
             "why_it_matters": "Sets an interest charge for overdue invoices."
           }
-        ]
+        ],
+        "traps": []
       },
       {
         "clause_id": "3",
@@ -275,12 +329,12 @@
             "status": "needs_you",
             "severity": "escalate",
             "reason": "The liability cap is 3 months of fees.",
-            "quote": "VENDOR'S TOTAL LIABILITY ... SHALL NOT EXCEED THE FEES PAID BY CUSTOMER IN THE THREE (3) MONTHS PRECEDING THE CLAIM.",
+            "quote": "VENDOR'S TOTAL LIABILITY UNDER THIS AGREEMENT, WHETHER IN CONTRACT, TORT, OR OTHERWISE, SHALL NOT EXCEED THE FEES PAID BY CUSTOMER IN THE THREE (3) MONTHS PRECEDING THE CLAIM.",
             "checks": [
               {
                 "name": "Quote is real",
-                "passed": false,
-                "detail": "The quoted words are not in the clause."
+                "passed": true,
+                "detail": "The quote is in the clause."
               },
               {
                 "name": "Readers agree",
@@ -311,22 +365,23 @@
             "quote": "IN NO EVENT SHALL VENDOR BE LIABLE FOR ANY INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES.",
             "why_it_matters": "Excludes certain types of damages from liability."
           }
-        ]
+        ],
+        "traps": []
       },
       {
         "clause_id": "4",
         "heading": "Indemnification",
         "original_text": "4. Indemnification. Customer shall indemnify, defend, and hold harmless Vendor from and against any and all claims, damages, liabilities, and expenses arising out of Customer's use of the services. Vendor shall have no indemnification obligations to Customer under this Agreement.",
-        "proposed_text": "4. Indemnification. Customer shall indemnify, defend, and hold harmless Vendor from and against any and all claims, damages, liabilities, and expenses arising out of Customer's use of the services. Vendor shall indemnify, defend, and hold harmless Customer from and against any and all claims, damages, liabilities, and expenses arising out of Vendor's use of the services.",
-        "status": "suggested",
+        "proposed_text": "4. Indemnification. Customer shall indemnify, defend, and hold harmless Vendor from and against any and all claims, damages, liabilities, and expenses arising out of Customer's use of the services. Vendor shall indemnify, defend, and hold harmless Customer from and against any and all claims, damages, liabilities, and expenses arising out of Vendor's breach of this Agreement or Vendor's negligence in providing the services.",
+        "status": "needs_you",
         "severity": "escalate",
-        "question": null,
+        "question": "The rewrite does not meet this rule: Indemnification must be mutual, not one-sided. Both parties give an indemnity, but on unequal terms. Is the draft wording acceptable?",
         "findings": [
           {
             "rule_id": "indemnification",
             "rule_text": "Indemnification must be mutual, not one-sided.",
             "verdict": "deviation",
-            "status": "suggested",
+            "status": "needs_you",
             "severity": "escalate",
             "reason": "Only the customer gives an indemnity.",
             "quote": "Customer shall indemnify, defend, and hold harmless Vendor from and against any and all claims, damages, liabilities, and expenses arising out of Customer's use of the services. Vendor shall have no indemnification obligations to Customer under this Agreement.",
@@ -348,8 +403,8 @@
               },
               {
                 "name": "Rewrite holds",
-                "passed": true,
-                "detail": "The new wording passes the rule and changes nothing else."
+                "passed": false,
+                "detail": "The rewrite does not meet this rule: Indemnification must be mutual, not one-sided. Both parties give an indemnity, but on unequal terms."
               }
             ],
             "reader_a": {
@@ -360,13 +415,14 @@
             }
           }
         ],
-        "uncovered_terms": []
+        "uncovered_terms": [],
+        "traps": []
       },
       {
         "clause_id": "5",
         "heading": "Data Ownership",
         "original_text": "5. Data Ownership. All data, insights, and derivative works generated through Vendor's platform in connection with the services shall be owned by Vendor, and Vendor may use such data to improve its products and services generally.",
-        "proposed_text": "5. Data Ownership. All data, raw data, insights and derivative works shall remain the property of Customer, and Vendor may use such data solely to provide the services.",
+        "proposed_text": "5. Data Ownership. All data, raw data, insights and derivative works generated through Vendor's platform in connection with the services shall be owned by Customer, and Vendor may use such data solely to provide the services.",
         "status": "suggested",
         "severity": "escalate",
         "question": null,
@@ -409,7 +465,8 @@
             }
           }
         ],
-        "uncovered_terms": []
+        "uncovered_terms": [],
+        "traps": []
       },
       {
         "clause_id": "6",
@@ -458,7 +515,8 @@
             }
           }
         ],
-        "uncovered_terms": []
+        "uncovered_terms": [],
+        "traps": []
       },
       {
         "clause_id": "7",
@@ -472,9 +530,10 @@
         "uncovered_terms": [
           {
             "quote": "Each party agrees to maintain the confidentiality of the other party's confidential information using reasonable care.",
-            "why_it_matters": "Creates confidentiality obligations."
+            "why_it_matters": "Creates a confidentiality obligation between the parties."
           }
-        ]
+        ],
+        "traps": []
       },
       {
         "clause_id": "8",
@@ -488,9 +547,10 @@
         "uncovered_terms": [
           {
             "quote": "This Agreement constitutes the entire agreement between the parties and supersedes all prior negotiations, understandings, and agreements.",
-            "why_it_matters": "Establishes integration and supersession of prior agreements."
+            "why_it_matters": "Establishes an integration clause limiting reliance on prior discussions."
           }
-        ]
+        ],
+        "traps": []
       }
     ],
     "rules_not_found": []

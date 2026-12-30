@@ -2,6 +2,7 @@
 import re
 
 from .playbook import PLACEHOLDER
+from .splitter import MARKER
 
 QUOTES = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "`": "'"})
 DASHES = re.compile("[\u2010\u2011\u2012\u2013\u2014\u2212]")
@@ -34,6 +35,13 @@ def quote_is_real(quote: str, clause_text: str) -> bool:
             return False
         position = found + len(part)
     return bool(parts)
+
+
+def same_words(a: str, b: str) -> bool:
+    """Whether one quote holds the other. A shortened quote is compared part by part."""
+    parts_a, parts_b = ([p.strip(" .,;") for p in re.split(r"\.{3,}|\u2026", normalise(q)) if p.strip(" .,;")]
+                        for q in (a, b))
+    return any(x in y or y in x for x in parts_a for y in parts_b)
 
 
 def tidy(proposed: str, original: str) -> str:
@@ -96,7 +104,7 @@ def new_names(proposed: str, allowed_text: str) -> list[str]:
     found = []
     for m in re.finditer(r"[^\W\d_]+", proposed):
         word = m[0]
-        if len(word) < 2 or not word[0].isupper() or word.lower() in known or word in found:
+        if word in ("A", "I") or not word[0].isupper() or word.lower() in known or word in found:
             continue
         if shouting and word.isupper():
             continue
@@ -107,12 +115,17 @@ def new_names(proposed: str, allowed_text: str) -> list[str]:
     return found
 
 
+def figures_in(text: str) -> set[float]:
+    """Numbers in the wording itself. Clause number 2 must not make "2 days" look like it was there before."""
+    return numbers_in(MARKER.sub(" ", text))
+
+
 def additions(proposed: str, contract: str, rule_texts: list[str], placeholder_allowed: bool) -> list[str]:
     """Numbers, names and places in the rewrite that come from neither the contract nor the rule."""
     if placeholder_allowed:
         proposed = proposed.replace(PLACEHOLDER, " ")
     allowed = "\n".join([contract, *rule_texts])
-    problems = [f"the number {n:g}" for n in sorted(numbers_in(proposed) - numbers_in(allowed))]
+    problems = [f"the number {n:g}" for n in sorted(figures_in(proposed) - figures_in(allowed))]
     if not placeholder_allowed and PLACEHOLDER in proposed:
         problems.append("a blank for the jurisdiction, which this clause does not need")
         proposed = proposed.replace(PLACEHOLDER, " ")

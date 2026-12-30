@@ -1,0 +1,15 @@
+ROUTE PLANNING AGREEMENT
+
+This Agreement is entered into between Fenwick Route Software Ltd. ("Vendor") and Zycus Inc. ("Customer").
+
+1. Termination. Either party may terminate for convenience upon 45 days' written notice, provided that Customer has first completed every training course that Vendor chooses to offer.
+
+2. Payment. Customer shall pay undisputed invoices within 40 days of receipt.
+
+3. Support. Vendor will aim to answer support requests as its workload allows.
+
+4. Confidentiality. Each party shall protect the other party's confidential information with the same care it uses for its own.
+
+5. Data Ownership. All data processed under this Agreement, including insights drawn from it, remains the property of Customer. Vendor may use it only to provide the services.
+
+6. Price. Prices are fixed for the whole term. Work that Vendor considers to be outside the standard service is charged separately.

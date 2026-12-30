@@ -27,9 +27,10 @@ from .extract import MAX_BYTES, MAX_CHARS, MESSAGES, FileError, clean_text, extr
 from .playbook import PLACEHOLDER
 from .runner import Runner
 
-PIPELINE_VERSION = "1"  # Change it when the agents change, so old saved results are not reused
+PIPELINE_VERSION = "2"  # Change it when the agents change, so old saved results are not reused
 SAMPLES = [
     ("northwind", "Northwind Vendor Solutions agreement"),
+    ("hidden", "Hidden meanings"),
     ("calder", "Calder Freight Systems agreement"),
     ("harrow", "Harrow Analytics agreement"),
     ("marlow", "Marlow Cloud agreement"),

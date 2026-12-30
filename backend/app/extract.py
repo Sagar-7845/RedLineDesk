@@ -8,7 +8,7 @@ from docx import Document
 from docx.table import Table
 from pypdf import PdfReader
 
-from .splitter import MARKER, _is_heading
+from .splitter import MARKER, _is_heading, starts_with_heading
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_CHARS = 40_000
@@ -163,7 +163,8 @@ def join_lines(lines: list[str]) -> str:
             fresh = fresh or not blocks or blocks[-1][-1] in ".:;!?" or _is_heading(blocks[-1])
             continue
         after_end = not blocks or fresh or blocks[-1][-1] in ".:;!?"
-        starts = fresh or MARKER.match(line) or LIST_ITEM.match(line) or (after_end and _is_heading(line))
+        starts = fresh or MARKER.match(line) or LIST_ITEM.match(line) or (
+            after_end and (_is_heading(line) or starts_with_heading(line)))
         if starts:
             blocks.append(line)
         else:

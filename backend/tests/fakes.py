@@ -1,4 +1,6 @@
 """A fake model for tests. It answers from a table and goes through the same validation as the real client."""
+import re
+
 from app.llm import LLMAnswer, LLMError
 
 EMPTY = dict(termination_notice_days=None, renewal_notice_days=None, renewal_penalty_free=None,
@@ -24,6 +26,17 @@ def draft_clause(clause_id, text):
     return {"clause_id": clause_id, "edits": [], "proposed_text": text}
 
 
+def trap(kind="blocked_right", quote="", **changes):
+    return {"kind": kind, "quote": quote, "looks_like": "It looks fair.", "really_means": "The vendor decides.",
+            "harm": "Zycus could lose time.", "example": "For example, a notice could go unanswered.",
+            "who_benefits": "vendor", "safer_words": None, "rule_id": None, **changes}
+
+
+def no_traps(user):
+    """A Meaning Reader answer that finds nothing, for whichever clauses it was sent."""
+    return [{"clause_id": i, "traps": []} for i in re.findall(r'"clause_id": "([^"]+)"', user)]
+
+
 class FakeLLM:
     """answers maps an agent name to a list of answers, one per call. An answer is a list of clauses."""
 
@@ -34,7 +47,10 @@ class FakeLLM:
 
     def complete(self, *, agent, model, system, user, schema, max_tokens, validate=None):
         self.calls.append({"agent": agent, "model": model, "system": system, "user": user})
-        answer = self.answers[agent].pop(0)
+        if agent == "Meaning Reader" and agent not in self.answers:
+            answer = no_traps(user)
+        else:
+            answer = self.answers[agent].pop(0)
         if isinstance(answer, Exception):
             raise answer
         data = schema.model_validate({"clauses": answer}, strict=True)

@@ -1,0 +1,423 @@
+{
+  "sample": "hidden",
+  "seconds": 19.6,
+  "tokens": 8190,
+  "steps": [
+    {
+      "step": "Split clauses",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": null,
+      "tokens": 0,
+      "result": "6 clauses",
+      "started_at": "2026-12-30T13:10:16.835+00:00",
+      "ended_at": "2026-12-30T13:10:16.837+00:00",
+      "duration_ms": 0
+    },
+    {
+      "step": "Reader",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": "openai/gpt-oss-120b",
+      "tokens": 2613,
+      "result": "3 rule matches in 6 clauses",
+      "started_at": "2026-12-30T13:10:16.856+00:00",
+      "ended_at": "2026-12-30T13:10:18.314+00:00",
+      "duration_ms": 1469
+    },
+    {
+      "step": "Second Reader",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": "openai/gpt-oss-20b",
+      "tokens": 2830,
+      "result": "3 rule matches in 6 clauses (earlier attempts failed: answer was cut off or did not match the schema)",
+      "started_at": "2026-12-30T13:10:16.872+00:00",
+      "ended_at": "2026-12-30T13:10:33.335+00:00",
+      "duration_ms": 16469
+    },
+    {
+      "step": "Check playbook",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": null,
+      "tokens": 0,
+      "result": "0 of 3 rule matches need work",
+      "started_at": "2026-12-30T13:10:33.337+00:00",
+      "ended_at": "2026-12-30T13:10:33.366+00:00",
+      "duration_ms": 31
+    },
+    {
+      "step": "Meaning Reader",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": "openai/gpt-oss-120b",
+      "tokens": 2747,
+      "result": "5 possible hidden meanings",
+      "started_at": "2026-12-30T13:10:33.377+00:00",
+      "ended_at": "2026-12-30T13:10:35.263+00:00",
+      "duration_ms": 1875
+    },
+    {
+      "step": "Drafter",
+      "status": "skipped",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": null,
+      "tokens": 0,
+      "result": "Nothing to rewrite",
+      "started_at": "2026-12-30T13:10:35.264+00:00",
+      "ended_at": null,
+      "duration_ms": null
+    },
+    {
+      "step": "Critic",
+      "status": "skipped",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": null,
+      "tokens": 0,
+      "result": "Nothing to rewrite",
+      "started_at": "2026-12-30T13:10:35.265+00:00",
+      "ended_at": null,
+      "duration_ms": null
+    },
+    {
+      "step": "Recheck",
+      "status": "skipped",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": null,
+      "tokens": 0,
+      "result": "Nothing to rewrite",
+      "started_at": "2026-12-30T13:10:35.265+00:00",
+      "ended_at": null,
+      "duration_ms": null
+    },
+    {
+      "step": "Route",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": null,
+      "tokens": 0,
+      "result": "0 suggested, 5 need you",
+      "started_at": "2026-12-30T13:10:35.270+00:00",
+      "ended_at": "2026-12-30T13:10:35.345+00:00",
+      "duration_ms": 78
+    }
+  ],
+  "result": {
+    "title": "SOFTWARE SERVICES AGREEMENT",
+    "preamble": "SOFTWARE SERVICES AGREEMENT\n\nThis Agreement is entered into between Brightwell Systems Ltd. (\"Vendor\") and Zycus Inc. (\"Customer\").",
+    "clauses": [
+      {
+        "clause_id": "1",
+        "heading": "Term and Termination",
+        "original_text": "Term and Termination. Either party may terminate for convenience upon 60 days' written notice. A notice from Customer takes effect only once Vendor confirms it in writing.",
+        "proposed_text": null,
+        "status": "needs_you",
+        "severity": "negotiate",
+        "question": "This wording may work against Zycus. How do you want to handle it?",
+        "findings": [
+          {
+            "rule_id": "termination_notice",
+            "rule_text": "Termination for convenience requires at least 30 days' written notice.",
+            "verdict": "pass",
+            "status": "compliant",
+            "severity": "negotiate",
+            "reason": "The clause gives 60 days' notice to terminate for convenience.",
+            "quote": "Either party may terminate for convenience upon 60 days' written notice.",
+            "checks": [
+              {
+                "name": "Quote is real",
+                "passed": true,
+                "detail": "The quote is in the clause."
+              },
+              {
+                "name": "Readers agree",
+                "passed": true,
+                "detail": "Both Readers found the same facts."
+              },
+              {
+                "name": "Rule is clear",
+                "passed": true,
+                "detail": "The clause gives every fact this rule needs."
+              },
+              {
+                "name": "Rewrite holds",
+                "passed": true,
+                "detail": "No rewrite is needed for this rule."
+              }
+            ],
+            "reader_a": {
+              "termination_notice_days": 60
+            },
+            "reader_b": {
+              "termination_notice_days": 60
+            }
+          }
+        ],
+        "uncovered_terms": [],
+        "traps": [
+          {
+            "kind": "one_sided_control",
+            "quote": "A notice from Customer takes effect only once Vendor confirms it in writing.",
+            "looks_like": "Customer can end the agreement with 60 days' notice.",
+            "really_means": "Customer's termination notice is ineffective until Vendor agrees in writing, giving Vendor control to block termination.",
+            "harm": "could prevent Zycus from leaving the contract when it wants to.",
+            "example": "For example, Zycus sends a 60‑day termination notice but Vendor never replies, so the contract continues.",
+            "who_benefits": "vendor",
+            "safer_words": "A notice from Customer takes effect upon delivery to Vendor.",
+            "rule_id": "termination_notice"
+          }
+        ]
+      },
+      {
+        "clause_id": "2",
+        "heading": "Fees and Payment",
+        "original_text": "Fees and Payment. Customer shall pay all invoiced amounts within 45 days of receipt. An invoice that Customer does not dispute on the day it is received is deemed accepted in full.",
+        "proposed_text": null,
+        "status": "needs_you",
+        "severity": "escalate",
+        "question": "This wording may work against Zycus. How do you want to handle it?",
+        "findings": [
+          {
+            "rule_id": "payment_terms",
+            "rule_text": "Payment terms should be Net 30 or longer; anything shorter needs escalation.",
+            "verdict": "pass",
+            "status": "compliant",
+            "severity": "escalate",
+            "reason": "The shortest payment period is 45 days.",
+            "quote": "Customer shall pay all invoiced amounts within 45 days of receipt.",
+            "checks": [
+              {
+                "name": "Quote is real",
+                "passed": true,
+                "detail": "The quote is in the clause."
+              },
+              {
+                "name": "Readers agree",
+                "passed": true,
+                "detail": "Both Readers found the same facts."
+              },
+              {
+                "name": "Rule is clear",
+                "passed": true,
+                "detail": "The clause gives every fact this rule needs."
+              },
+              {
+                "name": "Rewrite holds",
+                "passed": true,
+                "detail": "No rewrite is needed for this rule."
+              }
+            ],
+            "reader_a": {
+              "payment_days": 45
+            },
+            "reader_b": {
+              "payment_days": 45
+            }
+          }
+        ],
+        "uncovered_terms": [
+          {
+            "quote": "An invoice that Customer does not dispute on the day it is received is deemed accepted in full.",
+            "why_it_matters": "Creates a default acceptance rule that may affect dispute rights."
+          }
+        ],
+        "traps": [
+          {
+            "kind": "silence_as_consent",
+            "quote": "An invoice that Customer does not dispute on the day it is received is deemed accepted in full.",
+            "looks_like": "If Zycus doesn’t object immediately, the invoice is automatically paid.",
+            "really_means": "Silence or failure to dispute on the receipt day counts as acceptance, removing Zycus’s right to raise later objections.",
+            "harm": "could force Zycus to pay incorrect amounts or waive disputes.",
+            "example": "For example, Zycus receives an invoice with a mistake, waits two days to investigate, and the invoice is considered accepted.",
+            "who_benefits": "vendor",
+            "safer_words": "An invoice is deemed accepted only after Zycus provides written acceptance.",
+            "rule_id": "payment_terms"
+          }
+        ]
+      },
+      {
+        "clause_id": "3",
+        "heading": "Data Ownership",
+        "original_text": "Data Ownership. All data processed under this Agreement remains the property of Customer. Data does not include insights or any output derived from Customer's records.",
+        "proposed_text": null,
+        "status": "needs_you",
+        "severity": "escalate",
+        "question": "This wording may work against Zycus. How do you want to handle it?",
+        "findings": [
+          {
+            "rule_id": "data_ownership",
+            "rule_text": "All data processed under the agreement remains the property of Zycus (or its customer, where applicable).",
+            "verdict": "pass",
+            "status": "compliant",
+            "severity": "escalate",
+            "reason": "Zycus or its customer owns all the data.",
+            "quote": "All data processed under this Agreement remains the property of Customer.",
+            "checks": [
+              {
+                "name": "Quote is real",
+                "passed": true,
+                "detail": "The quote is in the clause."
+              },
+              {
+                "name": "Readers agree",
+                "passed": true,
+                "detail": "Both Readers found the same facts."
+              },
+              {
+                "name": "Rule is clear",
+                "passed": true,
+                "detail": "The clause gives every fact this rule needs."
+              },
+              {
+                "name": "Rewrite holds",
+                "passed": true,
+                "detail": "No rewrite is needed for this rule."
+              }
+            ],
+            "reader_a": {
+              "data_owner": "zycus_side"
+            },
+            "reader_b": {
+              "data_owner": "zycus_side"
+            }
+          }
+        ],
+        "uncovered_terms": [
+          {
+            "quote": "Data does not include insights or any output derived from Customer's records.",
+            "why_it_matters": "Excludes derived data from ownership, affecting rights to insights."
+          }
+        ],
+        "traps": [
+          {
+            "kind": "narrowed_definition",
+            "quote": "Data does not include insights or any output derived from Customer's records.",
+            "looks_like": "All data Zycus processes belongs to Zycus.",
+            "really_means": "The definition of “data” is narrowed to exclude valuable insights, so Zycus cannot claim ownership of its own analytical outputs.",
+            "harm": "could cause Zycus to lose ownership of valuable analytics and limit its ability to reuse them.",
+            "example": "For example, Zycus creates a performance dashboard from the customer’s records, but the dashboard is not considered “data” under this clause.",
+            "who_benefits": "vendor",
+            "safer_words": "Data includes all information and any insights or output derived from Customer's records.",
+            "rule_id": "data_ownership"
+          }
+        ]
+      },
+      {
+        "clause_id": "4",
+        "heading": "Service Levels",
+        "original_text": "Service Levels. Vendor shall use reasonable efforts to keep the services available. Vendor may change or withdraw any service at its sole discretion.",
+        "proposed_text": null,
+        "status": "needs_you",
+        "severity": "negotiate",
+        "question": "This wording may work against Zycus. How do you want to handle it?",
+        "findings": [],
+        "uncovered_terms": [
+          {
+            "quote": "Vendor shall use reasonable efforts to keep the services available.",
+            "why_it_matters": "Sets a service level expectation without a guaranteed metric."
+          },
+          {
+            "quote": "Vendor may change or withdraw any service at its sole discretion.",
+            "why_it_matters": "Allows unilateral service changes, impacting continuity."
+          }
+        ],
+        "traps": [
+          {
+            "kind": "one_sided_control",
+            "quote": "Vendor may change or withdraw any service at its sole discretion.",
+            "looks_like": "Vendor will keep the services available as agreed.",
+            "really_means": "Vendor can unilaterally modify or discontinue services without Zycus’s consent.",
+            "harm": "could leave Zycus without needed services or force it to adapt unexpectedly.",
+            "example": "For example, Vendor decides to discontinue a reporting module that Zycus relies on for its operations.",
+            "who_benefits": "vendor",
+            "safer_words": "Vendor may change or withdraw a service only with Zycus's prior written consent.",
+            "rule_id": null
+          }
+        ]
+      },
+      {
+        "clause_id": "5",
+        "heading": "Order of Terms",
+        "original_text": "Order of Terms. Notwithstanding anything in this Agreement, Vendor's online policies, as updated from time to time, shall prevail.",
+        "proposed_text": null,
+        "status": "needs_you",
+        "severity": "negotiate",
+        "question": "This wording may work against Zycus. How do you want to handle it?",
+        "findings": [],
+        "uncovered_terms": [
+          {
+            "quote": "Vendor's online policies, as updated from time to time, shall prevail.",
+            "why_it_matters": "Establishes supremacy of external policies, which may modify contract terms."
+          }
+        ],
+        "traps": [
+          {
+            "kind": "override",
+            "quote": "Notwithstanding anything in this Agreement, Vendor's online policies, as updated from time to time, shall prevail.",
+            "looks_like": "The agreement’s terms control the relationship.",
+            "really_means": "Vendor’s future online policies override any contractual term, giving Vendor unilateral power to change the rules.",
+            "harm": "could allow Vendor to impose new obligations on Zycus without negotiation.",
+            "example": "For example, Vendor updates its online policy to add a new fee, and that fee automatically applies to Zycus.",
+            "who_benefits": "vendor",
+            "safer_words": "Vendor's online policies shall not conflict with this Agreement and may not be used to modify its terms.",
+            "rule_id": null
+          }
+        ]
+      },
+      {
+        "clause_id": "6",
+        "heading": "Confidentiality",
+        "original_text": "Confidentiality. Each party shall protect the other party's confidential information using reasonable care.",
+        "proposed_text": null,
+        "status": "not_covered",
+        "severity": null,
+        "question": null,
+        "findings": [],
+        "uncovered_terms": [
+          {
+            "quote": "Each party shall protect the other party's confidential information using reasonable care.",
+            "why_it_matters": "Creates confidentiality obligations but does not specify breach remedies or duration."
+          }
+        ],
+        "traps": []
+      }
+    ],
+    "rules_not_found": [
+      {
+        "rule_id": "liability_cap",
+        "rule_text": "Liability cap must not exceed 12 months of fees paid under the agreement."
+      },
+      {
+        "rule_id": "auto_renewal",
+        "rule_text": "Auto-renewal terms must include a notice period of at least 30 days before renewal, and must be cancellable without penalty."
+      },
+      {
+        "rule_id": "indemnification",
+        "rule_text": "Indemnification must be mutual, not one-sided."
+      },
+      {
+        "rule_id": "governing_law",
+        "rule_text": "Governing law/jurisdiction should be a mutually neutral or Zycus-favorable jurisdiction, not automatically the counterparty's home jurisdiction."
+      }
+    ]
+  }
+}

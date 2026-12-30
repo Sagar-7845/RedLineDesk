@@ -35,11 +35,11 @@ def test_contents_page_is_not_the_contract():
     assert "one full year" in split_clauses(text).clauses[0].text
 
 
-@pytest.mark.parametrize("name", ["northwind", "clean", "tricky"])
+@pytest.mark.parametrize("name", ["northwind", "clean", "tricky", "hidden"])
 def test_samples_keep_exact_text(name):
     text = (ROOT / f"backend/data/samples/{name}.txt").read_text(encoding="utf-8")
     clauses = split_clauses(text).clauses
-    assert len(clauses) == {"northwind": 8, "clean": 4, "tricky": 5}[name]
+    assert len(clauses) == {"northwind": 8, "clean": 4, "tricky": 5, "hidden": 6}[name]
     assert all(text[c.start:c.end] == c.text for c in clauses)
     covered = split_clauses(text).preamble + "".join(c.text for c in clauses)
     assert "".join(covered.split()) == "".join(text.split())
@@ -50,6 +50,13 @@ def test_headings_when_there_are_no_numbers():
     assert [c.heading for c in result.clauses] == ["Payment Terms", "GOVERNING LAW"]
     assert "Pay in 45 days." in result.clauses[0].text
     assert "entered into" in result.preamble
+
+
+def test_headings_on_the_same_line_as_the_clause():
+    result = split_clauses(INTRO + "Term. Either party may leave.\nFees and Payment. Customer pays Acme Ltd. in 45 days.\n"
+                                   "Acme Ltd. shall send invoices.")
+    assert [c.heading for c in result.clauses] == ["Term", "Fees and Payment"]
+    assert result.clauses[1].text.endswith("shall send invoices.") and "entered into" in result.preamble
 
 
 def test_first_heading_can_be_a_real_clause():

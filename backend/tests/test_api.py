@@ -9,11 +9,11 @@ from sqlalchemy import select, update
 from app import db as database
 from app.db import DecisionRow, ReviewRow, connect, now
 from app.main import create_app
-from app.models import CriticAnswer, DrafterAnswer, ReaderAnswer
+from app.models import CriticAnswer, DrafterAnswer, MeaningAnswer, ReaderAnswer
 from app.llm import LLMAnswer, LLMError
 from app.playbook import PLACEHOLDER
 
-from fakes import critic_clause, draft_clause, read_clause, reading
+from fakes import critic_clause, draft_clause, no_traps, read_clause, reading
 from files import pdf
 
 TEXT = """SERVICES AGREEMENT
@@ -35,7 +35,7 @@ class Model:
     def __init__(self):
         self.calls, self.error, self.gate = 0, None, None
 
-    def complete(self, *, agent, model, schema, validate=None, **_):
+    def complete(self, *, agent, model, user, schema, validate=None, **_):
         self.calls += 1
         if self.gate:
             self.gate.wait(10)
@@ -44,7 +44,7 @@ class Model:
         read = [read_clause("1", reading("payment_terms", "within 15 days", payment_periods_days=[15])),
                 read_clause("2", reading("governing_law", "laws of Vendor's home", law_basis="vendor_home")),
                 read_clause("3")]
-        clauses = {ReaderAnswer: read, DrafterAnswer: [draft_clause("1", PAY_30), draft_clause("2", LAW)],
+        clauses = {ReaderAnswer: read, MeaningAnswer: no_traps(user), DrafterAnswer: [draft_clause("1", PAY_30), draft_clause("2", LAW)],
                    CriticAnswer: [critic_clause("1", reading("payment_terms", "x", payment_periods_days=[30])),
                                   critic_clause("2")]}[schema]
         return LLMAnswer(schema.model_validate({"clauses": clauses}), model, 10)
@@ -102,7 +102,7 @@ def test_a_review_from_start_to_finish(site):
     assert all(s["status"] == "done" and set(s) == {"name", "status", "duration_ms", "batch", "batch_count"}
                for s in review["steps"])
     assert {s["name"] for s in review["steps"]} >= {"split_clauses", "reader", "second_reader", "check_playbook",
-                                                   "drafter", "critic", "recheck", "route"}
+                                                   "meaning_reader", "drafter", "critic", "recheck", "route"}
     assert decide(site, rid, "2", "accept", LAW.replace(PLACEHOLDER, "France"), "France").status_code == 200
     assert decision(site, rid, "2") == {"action": "accept", "final_text": LAW.replace(PLACEHOLDER, "France"), "answer": "France"}
     assert site.post(f"/api/reviews/{rid}/finish").status_code == 200
