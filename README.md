@@ -227,7 +227,8 @@ We also left out accounts, a playbook editor and extra servers, to keep a one-da
 
 Anything merged into `main` after 7:44 PM IST on 30 December 2026 is listed here.
 
-- Nothing so far.
+- **Report in everyday words.** The summary now starts with "In short", explains each clause under four plain headings, and ends with next steps.
+- **This README**, with the architecture diagrams and pictures.
 
 ---
 
