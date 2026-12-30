@@ -106,6 +106,14 @@ export interface Review {
   rules_not_found?: RuleNotFound[]
 }
 
+export interface PlaybookRule {
+  id: string
+  rule: string
+  why: string
+  severity: Severity
+  needs_human_decision: boolean
+}
+
 export interface Sample {
   id: string
   title: string
@@ -131,6 +139,7 @@ export interface Api {
   startReview(review: NewReview, idempotencyKey: string): Promise<string>
   getReview(id: string): Promise<Review>
   getSamples(): Promise<Sample[]>
+  getPlaybook(): Promise<PlaybookRule[]>
   decide(reviewId: string, clauseId: string, decision: DecisionRequest): Promise<void>
   finish(reviewId: string): Promise<void>
 }

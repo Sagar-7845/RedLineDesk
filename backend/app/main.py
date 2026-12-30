@@ -1,5 +1,6 @@
 """The API, and the built frontend from the same address."""
 import hashlib
+import json
 import logging
 import os
 import threading
@@ -21,7 +22,7 @@ from slowapi.util import get_remote_address
 from sqlalchemy import select, text as sql
 from sqlalchemy.exc import IntegrityError
 
-from .config import ROOT
+from .config import PLAYBOOK_PATH, ROOT
 from .db import DecisionRow, ReviewRow, StepLogRow, aware, connect, now
 from .extract import MAX_BYTES, MAX_CHARS, MESSAGES, FileError, clean_text, extract_text
 from .playbook import PLACEHOLDER
@@ -127,6 +128,11 @@ def create_app(database_url: str | None = None, make_llm=None, dist: Path = DIST
         except Exception:
             return JSONResponse({"status": "error", "database": "error", "detail": "The database did not answer."}, 503)
         return {"status": "ok", "database": "ok"}
+
+    @app.get("/api/playbook")
+    def playbook():
+        rules = json.loads(PLAYBOOK_PATH.read_text(encoding="utf-8"))["rules"]
+        return [{k: rule[k] for k in ("id", "rule", "why", "severity", "needs_human_decision")} for rule in rules]
 
     @app.get("/api/samples")
     def samples():

@@ -129,7 +129,7 @@ export function StartScreen() {
 
   return (
     <>
-      <TopBar />
+      <TopBar current="#/" />
       <main className="mx-auto max-w-[880px] px-4 py-6 wide:py-10">
         <h1 className="text-22 font-semibold">Check a contract against the Zycus playbook</h1>
         <div
