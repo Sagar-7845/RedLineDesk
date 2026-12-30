@@ -32,6 +32,25 @@ export function changeDraft(reviewId: string, clauseId: string, patch: ClauseDra
   return all
 }
 
+const replyKey = (reviewId: string) => `redlinedesk:reply:${reviewId}`
+
+/** The reviewer's own version of the vendor reply, or null when it was not touched. */
+export function loadReply(reviewId: string): string | null {
+  try {
+    return localStorage.getItem(replyKey(reviewId))
+  } catch {
+    return null
+  }
+}
+
+export function saveReply(reviewId: string, text: string) {
+  try {
+    localStorage.setItem(replyKey(reviewId), text)
+  } catch {
+    // The text still lives on the screen.
+  }
+}
+
 export function clearDrafts(reviewId: string) {
   try {
     localStorage.removeItem(key(reviewId))

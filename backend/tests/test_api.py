@@ -92,6 +92,13 @@ def test_health_and_samples(site):
     assert samples[0]["id"] == "northwind" and all(set(s) == {"id", "title", "text"} and s["text"] for s in samples)
 
 
+def test_playbook_lists_the_rules_for_people(site):
+    rules = site.get("/api/playbook").json()
+    assert len(rules) == 7
+    assert all(set(r) == {"id", "rule", "why", "severity", "needs_human_decision"} for r in rules)
+    assert {r["id"] for r in rules if r["needs_human_decision"]} == {"liability_cap", "governing_law"}
+
+
 def test_a_review_from_start_to_finish(site):
     rid = start(site)
     review = finished(site, rid)

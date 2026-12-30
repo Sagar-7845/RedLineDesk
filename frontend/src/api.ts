@@ -1,6 +1,6 @@
 import { ApiError } from './lib/errors'
 import { FILE_ERRORS } from './lib/file'
-import type { Api, Review, Sample } from './types'
+import type { Api, PlaybookRule, Review, Sample } from './types'
 
 export const usingMock = import.meta.env.VITE_USE_MOCK === 'true'
 
@@ -48,6 +48,7 @@ const httpApi: Api = {
     return id
   },
   getReview: (id) => request<Review>(`/api/reviews/${encodeURIComponent(id)}`),
+  getPlaybook: () => request<PlaybookRule[]>('/api/playbook'),
   getSamples: () => request<Sample[]>('/api/samples'),
   async decide(reviewId, clauseId, decision) {
     await postJson(

@@ -531,6 +531,27 @@ export const mockApi: Api = {
     }
   },
 
+  async getPlaybook() {
+    await wait(100)
+    const why: Record<keyof typeof RULES, string> = {
+      termination_notice: "Shorter notice periods don't give enough time to transition critical procurement workflows.",
+      auto_renewal: 'Silent auto-renewals with penalties trap the company into unwanted terms.',
+      payment_terms: 'Shorter payment cycles create working-capital strain and are non-standard.',
+      liability_cap: 'Uncapped or excessive liability exposure is a standard deal-breaker for procurement contracts.',
+      indemnification: 'One-sided indemnification unfairly shifts risk onto Zycus.',
+      data_ownership: 'Ambiguous data ownership clauses create downstream compliance and IP risk.',
+      governing_law: 'Unfavorable jurisdiction increases legal cost and risk if disputes arise.',
+    }
+    const negotiate = ['termination_notice', 'auto_renewal', 'governing_law']
+    return (Object.keys(RULES) as (keyof typeof RULES)[]).map((id) => ({
+      id,
+      rule: RULES[id],
+      why: why[id],
+      severity: negotiate.includes(id) ? ('negotiate' as const) : ('escalate' as const),
+      needs_human_decision: id === 'liability_cap' || id === 'governing_law',
+    }))
+  },
+
   async getSamples() {
     await wait(150)
     return CONTRACTS.map(({ id, title, text }) => ({ id, title, text }))

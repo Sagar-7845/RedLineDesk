@@ -1,3 +1,4 @@
+import { bodies, changedSentences, clauseName, isChanged, type SentenceChange } from './report.ts'
 import { trapsOf } from './review.ts'
 import type { Review, TrapKind } from '../types'
 
@@ -26,45 +27,37 @@ const DEFAULT_REASON = 'the clause is clear to both parties'
 
 export interface VendorChange {
   name: string
-  before: string
-  after: string
+  sentences: SentenceChange[]
   reason: string
 }
 
-const tidy = (text: string) => text.replace(/\s+/g, ' ').trim()
-
 /** Accepted and edited clauses whose wording really changes. Everything else stays internal. */
 export function vendorChanges(review: Review): VendorChange[] {
-  return review.clauses.flatMap((clause) => {
-    const { decision } = clause
-    if (decision?.action !== 'accept' && decision?.action !== 'edit') return []
-    const before = tidy(clause.original_text)
-    const after = tidy(decision.final_text ?? clause.proposed_text ?? '')
-    if (!after || after === before) return []
+  return review.clauses.filter(isChanged).map((clause) => {
+    const { before, after } = bodies(clause)
     const reasons = [
       ...clause.findings.filter((f) => f.verdict !== 'pass').map((f) => RULE_REASONS[f.rule_id]),
       ...trapsOf(clause).map((t) => TRAP_REASONS[t.kind]),
     ].filter(Boolean)
-    // One line: two reasons at most.
-    const why = [...new Set(reasons)].slice(0, 2).join(', and ') || DEFAULT_REASON
-    const heading = tidy(clause.heading)
-    const name = heading && !/^paragraph \d+$/i.test(heading) ? `Clause ${clause.clause_id}, ${heading}` : `Clause ${clause.clause_id}`
-    return [{ name, before, after, reason: `We ask for this so that ${why}.` }]
+    return {
+      name: clauseName(clause).replace(/^(\d+)\. /, 'Clause $1, '),
+      sentences: changedSentences(before, after),
+      reason: `So that ${reasons[0] ?? DEFAULT_REASON}.`,
+    }
   })
 }
 
+const lines = ({ before, after }: SentenceChange) =>
+  !before ? `Please add: ${after}` : !after ? `Please remove: ${before}` : `Now: ${before}\nChange to: ${after}`
+
 export function vendorReply(changes: VendorChange[]): string {
-  const items = changes.map(
-    (c, i) =>
-      `${i + 1}. ${c.name}\n\nCurrent wording:\n${c.before}\n\nProposed wording:\n${c.after}\n\nReason: ${c.reason}`,
-  )
   return [
     'Hello,',
-    `Thank you for sending the agreement. We have read it and would like to propose ${
+    `Thank you for sending the agreement. We would like to ask for ${
       changes.length === 1 ? 'one change' : `${changes.length} changes`
     }.`,
-    ...items,
-    'Please let us know if this works for you, or if you would like to talk it through.',
+    ...changes.map((c, i) => `${i + 1}. ${c.name}\n${c.sentences.map(lines).join('\n')}\nWhy: ${c.reason}`),
+    'Please tell us if this works for you, or if you would like to talk it through.',
     'Kind regards,',
   ].join('\n\n')
 }

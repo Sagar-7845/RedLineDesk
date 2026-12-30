@@ -25,8 +25,8 @@ Red and blue belong to the redline, as in Word. Never use them for buttons, badg
 - Self-host with @fontsource. Sentence case everywhere.
 
 ## Layout
-- Top bar, 56px: product name and contract title.
-- Under it, one tab per contract opened in this browser, with its name and status in words: "Waiting", "Running", "3 pending", "Finished" or "Failed". Tabs wrap onto a new line, never scroll sideways. "New review" starts another contract while the first one runs. Closed tabs are listed under "History" and can be reopened.
+- Top bar: product name and main menu.
+- On review pages only, one slim row of open contract tabs with name and status. It never scrolls. Contracts that do not fit are under My reviews.
 - The browser stores only review ids and titles, besides unsaved drafts. Contract text stays in memory.
 - Below it, one line of result: "7 changes to make. 2 need your decision." The counts filter the list.
 - Desktop: contract sheet on the left (about 60%), margin notes on the right, each aligned with its clause. Selecting either one highlights both.
@@ -34,7 +34,7 @@ Red and blue belong to the redline, as in Word. Never use them for buttons, badg
 - Spacing steps 4, 8, 12, 16, 24, 40. Corner radius 4px. Borders, not shadows.
 
 ## Start screen
-A large text box on the sheet, two sample contracts as plain buttons with the rest under "More samples", a file picker, and one main button: "Review contract". A small line reads "Demo only. Do not paste a real contract."
+Heading: "Review a vendor contract before you sign", with one line below it. A large drop area is the main element, with "Paste text" and "Try a sample" beside it. The text box shows only after a file, paste or sample is chosen. Samples are cards with one line on what each demonstrates. One marked clause, labelled "Example", shows the pen marks. A small line reads "Demo only. Do not paste a real contract."
 
 ## While it runs
 Show the nine pipeline steps by name ("Meaning reader" comes after "Check playbook") with a live state and time, next to the contract, which is already readable. Use skeleton notes at fixed heights so nothing jumps. Never use a full-page spinner.
@@ -49,7 +49,7 @@ A round magnifying glass with a thin ink rim and a handle glides over the contra
 5. Buttons: Accept, Edit, Reject, Escalate. After a choice, show the result and Undo.
 6. "Why?" opens the four checks, each passed or failed with its reason, the playbook rule, and what each Reader found
 
-Order notes by clause. Needs-you notes are open by default. Compliant notes are one line.
+Only the selected clause's note is fully open. The others are short: status, one line and buttons. On desktop the contract runs without gaps, the open note lines up with its clause, and the others move to make room. A thin line at the top says how many clauses are decided. Order notes by clause.
 
 Accept, Edit and Reject show only where there is something to decide. With no suggested rewrite, "Keep as written" replaces Accept and needs a short reason.
 
@@ -65,7 +65,17 @@ A compact list above the contract. Each clause has one state in words: To review
 - Always del and ins elements.
 
 ## Reply to vendor
-Shown after finishing. An editable message built in code from accepted and edited changes only: clause, current wording, proposed wording and one polite line of reason. It never includes internal notes, severity, answers, escalated, rejected, undecided or unchanged clauses. "Copy" copies it. The text says that nothing is sent automatically.
+A tab of the report. Short and editable. For each change: clause, only the changed sentences, and one polite line of reason. It never includes internal notes, severity, answers, escalated, rejected, undecided or unchanged clauses. Edits are kept when switching tabs. "Copy" copies it. The text says that nothing is sent automatically.
+
+## Report
+Finishing opens the report, and a finished review opens on it after a reload. Header: title, date and one plain sentence. Three tabs, one at a time: "Summary", "Final contract", "Reply to vendor".
+
+- Summary: a row of counts, then Changes to send, Escalated, Kept as written, No decision, and Not checked by any rule. Empty groups are hidden. A change shows Before and After side by side, only the sentences that changed, with "Show full clause".
+- Final contract: clean text without marks. Escalated and undecided clauses are labelled and keep the original wording.
+- "Print or save as PDF" prints the summary and the final contract, without menus. "Back to review" opens the review as read-only.
+
+## Main menu
+On every page: New review, My reviews, Playbook, How it works. The current page is marked with a line and heavier text. My reviews lists the contracts opened in this browser, grouped as In progress and Finished, including closed tabs.
 
 ## Hidden meaning
 - In the contract, the exact quote has a dotted ink underline and a small number. Selecting it opens its explanation in the note.
