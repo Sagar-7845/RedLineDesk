@@ -25,14 +25,16 @@ Red and blue belong to the redline, as in Word. Never use them for buttons, badg
 - Self-host with @fontsource. Sentence case everywhere.
 
 ## Layout
-- Top bar, 56px: product name, contract title, "Download Word file".
+- Top bar, 56px: product name and contract title.
+- Under it, one tab per contract opened in this browser, with its name and status in words: "Waiting", "Running", "3 pending", "Finished" or "Failed". Tabs wrap onto a new line, never scroll sideways. "New review" starts another contract while the first one runs. Closed tabs are listed under "History" and can be reopened.
+- The browser stores only review ids and titles, besides unsaved drafts. Contract text stays in memory.
 - Below it, one line of result: "7 changes to make. 2 need your decision." The counts filter the list.
 - Desktop: contract sheet on the left (about 60%), margin notes on the right, each aligned with its clause. Selecting either one highlights both.
 - Below 900px: each note sits directly under its clause. No sideways scrolling at 360px.
 - Spacing steps 4, 8, 12, 16, 24, 40. Corner radius 4px. Borders, not shadows.
 
 ## Start screen
-A large text box on the sheet, three sample contracts as plain buttons, a file picker, and one main button: "Review contract". A small line reads "Demo only. Do not paste a real contract."
+A large text box on the sheet, two sample contracts as plain buttons with the rest under "More samples", a file picker, and one main button: "Review contract". A small line reads "Demo only. Do not paste a real contract."
 
 ## While it runs
 Show the nine pipeline steps by name ("Meaning reader" comes after "Check playbook") with a live state and time, next to the contract, which is already readable. Use skeleton notes at fixed heights so nothing jumps. Never use a full-page spinner.

@@ -426,16 +426,16 @@ const unknownContract = (title: string, text: string): MockContract => ({
     ),
 })
 
-// ---- A pretend server. It lives in sessionStorage, so a reload keeps the review. ----
+// ---- A pretend server. It lives in localStorage, because a real server would remember its reviews. ----
 
 interface Stored {
   review: Review
   startedAt: number
 }
 
-const KEY = 'redlinedesk:mock'
-const read = (): Record<string, Stored> => JSON.parse(sessionStorage.getItem(KEY) ?? '{}')
-const write = (all: Record<string, Stored>) => sessionStorage.setItem(KEY, JSON.stringify(all))
+const KEY = 'redlinedesk:mock-server'
+const read = (): Record<string, Stored> => JSON.parse(localStorage.getItem(KEY) ?? '{}')
+const write = (all: Record<string, Stored>) => localStorage.setItem(KEY, JSON.stringify(all))
 
 const TIMELINE = [
   { name: 'split_clauses', from: 0, to: 400, batches: 1 },
@@ -510,6 +510,7 @@ export const mockApi: Api = {
         clauses: structuredClone(source.clauses),
         finished_at: null,
         preamble: source.preamble,
+        source_text: text,
         rules_not_found: source.rules_not_found,
       },
     }

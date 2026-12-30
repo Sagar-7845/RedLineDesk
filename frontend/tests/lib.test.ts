@@ -4,8 +4,9 @@ import { diffWords } from '../src/lib/diff.ts'
 import { changeDraft, clearDrafts, loadDrafts } from '../src/lib/drafts.ts'
 import { countChars, fileProblem, MAX_BYTES } from '../src/lib/file.ts'
 import { findQuote, markParts, replaceQuote } from '../src/lib/quote.ts'
+import { withClosed, withOpened } from '../src/lib/tabs.ts'
 import {
-  allSteps, clauseState, currentText, nextOpenClause, headingLength, isDecidable, passesButHides, PLACE_BLANK, proposedWith, readersDisagree, tally,
+  allSteps, clauseState, currentText, nextOpenClause, headingLength, isDecidable, passesButHides, PLACE_BLANK, proposedWith, readersDisagree, tabStatus, tally,
 } from '../src/lib/review.ts'
 
 const show = (a: string, b: string) =>
@@ -156,4 +157,19 @@ test('drafts are kept per clause, and empty ones are removed', () => {
   changeDraft('r', '1', { answer: 'x' })
   clearDrafts('r')
   assert.equal(store.size, 0)
+})
+
+test('tabs open once, close into history and come back, holding ids and titles only', () => {
+  const extra = { id: 'a', title: 'A', text: 'secret' }
+  let t = withOpened({ open: [], closed: [] }, extra)
+  t = withOpened(withOpened(t, { id: 'b', title: 'B' }), { id: 'a', title: 'A2' })
+  assert.deepEqual(t.open, [{ id: 'a', title: 'A2' }, { id: 'b', title: 'B' }])
+  t = withClosed(withClosed(t, 'a'), 'missing')
+  assert.deepEqual(t, { open: [{ id: 'b', title: 'B' }], closed: [{ id: 'a', title: 'A2' }] })
+  assert.deepEqual(withOpened(t, { id: 'a', title: 'A2' }).closed, [])
+})
+test('tab status in words', () => {
+  const at = (r: object) => tabStatus({ status: 'done', clauses: [base, { ...base, decision: {} }], finished_at: null, ...r } as never)
+  assert.deepEqual([at({}), at({ status: 'running' }), at({ status: 'queued' }), at({ status: 'failed' }), at({ finished_at: 'x' })],
+    ['1 pending', 'Running', 'Waiting', 'Failed', 'Finished'])
 })

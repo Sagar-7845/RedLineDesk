@@ -2,7 +2,9 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '../api'
 import { changeDraft, clearDrafts, loadDrafts } from '../lib/drafts'
 import { messageOf } from '../lib/errors'
-import { matches, needsAction, ruleName, trapsOf, type Filter } from '../lib/review'
+import { matches, needsAction, ruleName, tabStatus, trapsOf, type Filter } from '../lib/review'
+import { trackSave } from '../lib/saving'
+import { setTabStatus } from '../lib/tabs'
 import type { DecisionRequest, Review } from '../types'
 import { ClauseRow } from './ClauseRow'
 import { FinishBar } from './FinishBar'
@@ -36,6 +38,8 @@ export function ReviewScreen({ first, runAgain }: { first: Review; runAgain: Rea
     summary.current?.focus({ preventScroll: true })
   }, [review.finished_at])
 
+  useEffect(() => setTabStatus(review.id, tabStatus(review)), [review])
+
   async function decide(clauseId: string, request: DecisionRequest) {
     const before = review.clauses.find((c) => c.clause_id === clauseId)?.decision ?? null
     const { action, final_text, answer } = request
@@ -49,7 +53,7 @@ export function ReviewScreen({ first, runAgain }: { first: Review; runAgain: Rea
     setErrors(({ [clauseId]: _, ...rest }) => rest)
     setSaving((s) => new Set(s).add(clauseId))
     try {
-      await api.decide(review.id, clauseId, request)
+      await trackSave(review.id, api.decide(review.id, clauseId, request))
       // The draft goes only once the choice is saved. Undoing an accepted answer brings the answer back.
       const answer = action === 'undo' && before?.action !== 'escalate' ? before?.answer : null
       changeDraft(review.id, clauseId, null)

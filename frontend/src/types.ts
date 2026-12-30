@@ -101,6 +101,8 @@ export interface Review {
   finished_at: string | null
   // In the pipeline output (docs/SPEC.md, "Output shape"). Shown when the API sends them.
   preamble?: string | null
+  /** The submitted text. With it, the contract still shows after a reload while the review runs. */
+  source_text?: string | null
   rules_not_found?: RuleNotFound[]
 }
 

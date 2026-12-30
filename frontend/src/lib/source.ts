@@ -1,27 +1,14 @@
-// The API does not return the submitted text, so this tab keeps it.
-// It lets the contract show at once after a reload, and "Run again" resend the exact text.
+// The submitted text, so the contract shows at once and "Run again" can resend it.
+// It is kept in memory only. The browser stores nothing but review ids, titles and drafts.
 export interface Source {
   title: string
   text: string
 }
 
-const key = (id: string) => `redlinedesk:source:${id}`
+const sources = new Map<string, Source>()
 
-export function saveSource(id: string, source: Source) {
-  try {
-    sessionStorage.setItem(key(id), JSON.stringify(source))
-  } catch {
-    // Storage can be full or blocked. The review still works without it.
-  }
-}
-
-export function loadSource(id: string): Source | null {
-  try {
-    return JSON.parse(sessionStorage.getItem(key(id)) ?? 'null')
-  } catch {
-    return null
-  }
-}
+export const saveSource = (id: string, source: Source) => void sources.set(id, source)
+export const loadSource = (id: string): Source | null => sources.get(id) ?? null
 
 export function newKey(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16))

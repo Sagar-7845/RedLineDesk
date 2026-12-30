@@ -58,6 +58,15 @@ export function currentText(clause: ClauseResult, answer: string): string {
   return clause.decision?.final_text ?? proposedWith(clause, answer) ?? clause.original_text
 }
 
+/** What a contract's tab says. */
+export function tabStatus(review: Review): string {
+  if (review.status === 'failed') return 'Failed'
+  if (review.status === 'queued') return 'Waiting'
+  if (review.status === 'running') return 'Running'
+  if (review.finished_at) return 'Finished'
+  return `${review.clauses.filter((c) => isDecidable(c) && !c.decision).length} pending`
+}
+
 /** Length of "3. Limitation of Liability." at the start of the clause, or 0. */
 export function headingLength(text: string, heading: string): number {
   if (!heading.trim()) return 0

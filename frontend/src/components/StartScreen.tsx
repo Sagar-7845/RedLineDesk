@@ -4,6 +4,7 @@ import { openReview } from '../App'
 import { ApiError, messageOf } from '../lib/errors'
 import { countChars, FILE_ERRORS, fileProblem, MAX_CHARS } from '../lib/file'
 import { newKey, saveSource } from '../lib/source'
+import { openTab } from '../lib/tabs'
 import type { Sample } from '../types'
 import { TopBar } from './TopBar'
 
@@ -12,10 +13,15 @@ const number = new Intl.NumberFormat('en')
 /** A pasted contract is named after its first line. */
 const titleFrom = (text: string) => text.trim().split('\n', 1)[0].trim().slice(0, 120)
 
+// Typed text survives a look at another tab. It is in memory only, never stored.
+let unsent = { text: '', name: '', readFrom: '' }
+
 export function StartScreen() {
-  const [text, setText] = useState('')
-  const [name, setName] = useState('')
-  const [readFrom, setReadFrom] = useState('')
+  const [text, setText] = useState(unsent.text)
+  const [name, setName] = useState(unsent.name)
+  const [readFrom, setReadFrom] = useState(unsent.readFrom)
+  const [moreSamples, setMoreSamples] = useState(false)
+  const here = useRef(true)
   const [busy, setBusy] = useState<'reading' | 'starting' | null>(null)
   const [error, setError] = useState('')
   const [dragging, setDragging] = useState(false)
@@ -31,6 +37,16 @@ export function StartScreen() {
     api.getSamples().then(setSamples, (e) => setSamplesError(messageOf(e)))
   }, [])
   useEffect(loadSamples, [loadSamples])
+
+  useEffect(() => {
+    unsent = { text, name, readFrom }
+  }, [text, name, readFrom])
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
 
   // A file dropped beside the sheet must not make the browser leave the page.
   useEffect(() => {
@@ -94,7 +110,10 @@ export function StartScreen() {
     try {
       const id = await api.startReview(source, start.current.key)
       saveSource(id, source)
-      openReview(id)
+      openTab(id, source.title)
+      unsent = { text: '', name: '', readFrom: '' }
+      // Someone who moved to another tab meanwhile stays there.
+      if (here.current) openReview(id)
     } catch (e) {
       // After a clear refusal the next try is a new request. After a lost answer it is the same one.
       if (e instanceof ApiError && e.status >= 400 && e.status < 500) start.current.key = newKey()
@@ -150,7 +169,7 @@ export function StartScreen() {
             <span className="mr-1 text-ink-soft" id="samples-label">
               Or try a sample:
             </span>
-            {samples?.map((sample) => (
+            {samples?.slice(0, moreSamples ? undefined : 2).map((sample) => (
               <button
                 key={sample.id}
                 type="button"
@@ -166,6 +185,16 @@ export function StartScreen() {
                 {sample.title}
               </button>
             ))}
+            {samples && samples.length > 2 && (
+              <button
+                type="button"
+                className="link px-1 py-2"
+                aria-expanded={moreSamples}
+                onClick={() => setMoreSamples(!moreSamples)}
+              >
+                {moreSamples ? 'Fewer samples' : 'More samples'}
+              </button>
+            )}
             {!samples && !samplesError && <span className="flex h-10 items-center text-ink-soft">Loading samples</span>}
             {samplesError && (
               <span className="text-ink-soft">
