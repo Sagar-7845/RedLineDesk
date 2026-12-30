@@ -1,0 +1,131 @@
+# RedlineDesk specification
+
+## User and job
+A Zycus contract reviewer receives a vendor's contract. They need to know what breaks the playbook, what wording to send back, and what needs their own judgment.
+
+## Stack
+- Backend: Python 3.12, FastAPI, LangGraph, SQLAlchemy 2, httpx, python-docx, pypdf, python-multipart (file uploads), slowapi, pytest
+- Frontend: React, Vite, TypeScript, Tailwind
+- Database: SQLite on a laptop, Neon Postgres when deployed, chosen by DATABASE_URL (accept postgres:// and postgresql://, use the psycopg 3 driver, set pool_pre_ping)
+- LLM: Groq chat completions, called with httpx
+- One Docker image. FastAPI serves the built React app, so there is one URL and no CORS setup.
+
+## File upload (must-have)
+PDF upload will be tested live, so it must work on files we have never seen.
+
+- Accept .pdf, .docx and .txt, up to 5 MB. Check the real file content, not only the extension: a PDF has a %PDF- header, a .docx is a zip containing word/document.xml, and a .txt decodes as text. If the content and extension do not match, reject the file with a clear message.
+- Read PDF text with pypdf. Join lines broken by the page layout, and remove page numbers and headers or footers that repeat across pages. Never remove clause text or clause numbers.
+- Show the extracted text to the user before the review starts. The review runs only after they confirm, on the text they saw.
+- Extraction is plain Python. No model call is made before the user confirms.
+- Never crash. Every rejected file gets a 4xx response with a plain message:
+
+| Problem | Message |
+| --- | --- |
+| Scanned, no text layer | This PDF is a scan, so it has no text we can read. Upload a text PDF or paste the text. |
+| Password-protected | This file is password-protected. Remove the password and try again. |
+| Damaged | We could not open this file. It may be damaged. Try saving it again. |
+| Empty | This file has no text in it. |
+| Too long | This contract is over 40,000 characters. Upload a shorter one or paste the part you need. |
+| Over 5 MB | This file is over 5 MB. Upload a smaller one. |
+| Wrong type | Upload a .pdf, .docx or .txt file. |
+
+## Pipeline
+| # | Step | Type | Job |
+| --- | --- | --- | --- |
+| 1 | split_clauses | Tool | Split numbered clauses. If clauses are not numbered, split by headings, then by paragraphs. Keep the exact text and character offsets. |
+| 2 | Reader | Agent, PRIMARY_MODEL | For each clause, extract facts and an exact quote for each playbook rule. List terms no rule covers. |
+| 3 | Second Reader | Agent, SECOND_MODEL | Same job on a different model. Never sees the first Reader's output. |
+| 4 | check_playbook | Tool | Look up each rule and compare the facts in plain Python. Returns pass, deviation or unclear. |
+| 5 | Drafter | Agent, PRIMARY_MODEL | Write the full replacement clause for each clause with a deviation or unclear result. Change only what the rule needs. |
+| 6 | Critic | Agent, SECOND_MODEL | Read the proposed clause from scratch, extract its facts again, and list any other meaning that changed. |
+| 7 | recheck | Tool | Run check_playbook on the Critic's facts. If it fails, return to the Drafter once with the reason. |
+| 8 | route | Tool | Apply the four checks below. |
+
+Steps 2 and 3 run in parallel. Steps 5 to 7 form a loop with at most one retry. Build it as a LangGraph graph. Batch all clauses into one call per agent, because the free tier limits requests and tokens per minute. If a contract is too big for one call, split it into batches of whole clauses, pace them within Groq's request and token limits, and merge the results before check_playbook. A rule is "not found in contract" only if no batch found it. If any batch fails, the review fails. For long contracts, the screen shows progress for each batch, for example "Reader: batch 2 of 5".
+
+A person then accepts, edits or rejects each finding. Nothing is accepted automatically. Decisions are database rows, not graph state, so a restart loses nothing.
+
+## Facts the Readers extract
+Every field may be null, meaning "the clause does not say".
+- termination_notice_days: integer
+- renewal_notice_days: integer
+- renewal_penalty_free: boolean
+- payment_days: integer, the shortest period in the clause
+- cap_months: number
+- data_owner: zycus_side, vendor, split
+- indemnity: mutual, customer_only, vendor_only, unequal
+- law_basis: neutral, zycus_side, vendor_home, other
+
+Each reading is {clause_id, rule_id, facts, quote}. Also return uncovered_terms: [{clause_id, quote, why_it_matters}], covering only terms with commercial or legal effect that no rule covers. A rule absent from the contract is listed as "not found in contract".
+
+## Verdict from check_playbook
+- deviation: any fact fails its rule
+- unclear: nothing fails, but a needed fact is null
+- pass: every needed fact is present and passes
+
+## Confidence: four checks, no invented percentage
+| Check | Passes when |
+| --- | --- |
+| Quote is real | The quote appears in that clause after normalising spaces, case and quote marks |
+| Readers agree | Both Readers extracted the same facts |
+| Rule is clear | The verdict is not unclear, and the rule does not have needs_human_decision |
+| Rewrite holds | recheck passes on the proposed wording, and the Critic lists no other changed meaning |
+
+## Status
+- suggested: deviation, and all four checks pass
+- needs_you: deviation or unclear, and any check fails. Show which check failed and the exact question to answer. Still show a draft when there is one, labelled as a draft.
+- compliant: pass, the quote is real and the Readers agree. If either fails, needs_you.
+- not_covered: a term no rule covers, or a clause with no matching rule. The label says "No rule covers this". It never says approved.
+
+Severity is separate from status: negotiate or escalate, read from playbook.json. Status says how sure we are. Severity says how serious it is.
+
+## LLM calls
+- POST https://api.groq.com/openai/v1/chat/completions
+- Use response_format json_schema with strict true. Every property is in required, every object has additionalProperties false, and optional values use a union with null.
+- temperature 0, reasoning_effort low. Keep each call below about 3,000 total tokens. Larger contracts use more batches, not bigger calls.
+- Timeout from LLM_TIMEOUT_SECONDS. On a timeout, 429 or 5xx, wait (respect retry-after, at most 20 seconds) and retry once, then fall back to the other model once. If the two Readers end up on the same model, record it and mark "Readers agree" as failed.
+- Validate every response with Pydantic. An invalid response counts as a failure, never as compliant.
+- If a step still fails, the review status is failed, with a plain message. Never show partial results as finished.
+
+## Data
+- reviews: id (uuid), title, source_text, text_hash, status (queued, running, done, failed), error, created_at, idempotency_key (unique)
+- findings: id, review_id, clause_id, rule_id, status, severity, quote, facts_a, facts_b, proposed_text, checks (json), question, reason
+- decisions: id, finding_id, action (accept, edit, reject), final_text, created_at. Append only: the latest row wins and history stays.
+- step_logs: id, review_id, step, batch, batch_count, model, status, duration_ms, tokens, created_at
+
+## API
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | /api/health | Status, including a database check |
+| GET | /api/playbook | The rules |
+| GET | /api/samples | The three sample contracts |
+| POST | /api/extract | Take a .pdf, .docx or .txt file and return its text for the user to check. Starts no review and stores nothing. |
+| POST | /api/reviews | Start from pasted text, or from extracted text the user has confirmed. Returns 202 and an id. |
+| GET | /api/reviews | Latest 20 |
+| GET | /api/reviews/{id} | Status, step progress (with each batch's state) and findings. The UI polls this every second. |
+| POST | /api/findings/{id}/decision | Accept, edit or reject |
+| GET | /api/reviews/{id}/export.docx | Word file with real tracked changes |
+
+- Limits: 5 MB file, 40,000 characters of text, 5 new reviews a minute per IP.
+- An Idempotency-Key header stops a double click from starting two reviews.
+- If the same text already has a finished review, return it with cached: true, unless the request says fresh: true. The UI labels it as saved and offers "Run again".
+- The pipeline runs in a background task. At startup, mark any review left running for over 5 minutes as failed.
+
+## Word export
+Use w:ins and w:del run-level tracked changes, author "RedlineDesk", so Word shows them under Review. Include accepted and edited findings only. A clause may have several findings: they share one proposed clause, so write each clause once. Add undecided needs_you questions as a list on a final page.
+
+## Logging
+One JSON line per step: review id, step, batch, model, status, duration, tokens. Never log contract text or keys. Show step times in the UI.
+
+## Tests
+- Without network, with the LLM mocked: clause splitting, every playbook rule at its boundary (29, 30, 31 days), quote matching, each route result, the retry loop, invalid LLM output, idempotency, the decision flow, and that the exported file contains w:ins and w:del.
+- File upload, without network: a normal PDF, a multi-page PDF (broken lines joined, page numbers and repeated headers or footers removed), a scanned PDF and a damaged file. Also password-protected, empty, too-long and wrong-content files. Each bad file returns its clear message, never a 500.
+- Clause splitting without numbers (headings, then paragraphs), and a contract that needs several batches, with progress reported for each batch.
+- With the real LLM, run by hand as scripts/evaluate.py on the three samples:
+  - northwind: deviations for termination, renewal, payment, liability, indemnity, data and governing law. Liability and governing law must be needs_you.
+  - clean: no deviations.
+  - tricky: "reasonable" notice is unclear, not a pass. The 10-day expedited invoice is caught. Clause 5 has no effect on any result.
+- Print a results table. Save the true output to docs/EVAL.md, including failures.
+
+## Not building, and why
+Login, roles and password hashing (one public demo, no accounts), Redis (the database already returns saved results), job queue, load balancer, extra servers, OpenTelemetry, automated backups, images, playbook editor.

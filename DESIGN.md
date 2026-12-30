@@ -1,0 +1,60 @@
+# DESIGN.md
+
+## Idea
+A lawyer's marked-up copy. The contract is a sheet of paper in the middle, with edits written on it and notes in the margin beside the clause they refer to. This is a working tool, so the first screen is the product, not a landing page.
+
+## Colour
+| Token | Value | Use |
+| --- | --- | --- |
+| desk | #E9ECEA | Page background |
+| sheet | #FFFFFF | Contract and notes |
+| ink | #17201C | Main text |
+| ink-soft | #55615B | Secondary text |
+| line | #CDD3CF | Borders |
+| action | #0E5A47 | Main button, focus ring, selected clause |
+| cut | #B3261E | Deleted words only, struck through |
+| add | #1B4FC4 | Inserted words only, underlined |
+| ask | #8A5200 on #FFF3DC | Needs you |
+
+Red and blue belong to the redline, as in Word. Never use them for buttons, badges or decoration. Never show a state by colour alone.
+
+## Type
+- Interface: Instrument Sans, 400, 500, 600
+- Contract text: Source Serif 4, 400, 17px, line height 1.65, at most 68 characters per line
+- Sizes: 13, 15, 17, 22, 30. Nothing smaller than 13. Tabular numbers for times and counts.
+- Self-host with @fontsource. Sentence case everywhere.
+
+## Layout
+- Top bar, 56px: product name, contract title, "Download Word file".
+- Below it, one line of result: "7 changes to make. 2 need your decision." The counts filter the list.
+- Desktop: contract sheet on the left (about 60%), margin notes on the right, each aligned with its clause. Selecting either one highlights both.
+- Below 900px: each note sits directly under its clause. No sideways scrolling at 360px.
+- Spacing steps 4, 8, 12, 16, 24, 40. Corner radius 4px. Borders, not shadows.
+
+## Start screen
+A large text box on the sheet, three sample contracts as plain buttons, a file picker, and one main button: "Review contract". A small line reads "Demo only. Do not paste a real contract."
+
+## While it runs
+Show the eight pipeline steps by name with a live state and time, next to the contract, which is already readable. Use skeleton notes at fixed heights so nothing jumps. Never use a full-page spinner.
+
+## A margin note
+1. Status in words: "Suggested change", "Needs you", "Follows the playbook" or "No rule covers this"
+2. Severity in words: "Negotiate" or "Escalate"
+3. One sentence: what the clause says against what the playbook asks
+4. If it needs you: the exact question, in the ask colour
+5. Buttons: Accept, Edit, Reject. After a choice, show the result and Undo.
+6. "Why?" opens the four checks, each passed or failed with its reason, the playbook rule, and what each Reader found
+
+Order notes by clause. Needs-you notes are open by default. Compliant notes are one line.
+
+## Motion
+Only two moments: a step completing, and a redline appearing (200ms fade). Respect prefers-reduced-motion.
+
+## States to build
+Empty, running, done, saved result, failed (say what happened, with "Try again"), offline, file rejected, and no deviations found.
+
+## Avoid
+Gradients, glass effects, dark mode, robot or sparkle icons, emoji, percentages for confidence, charts, cards inside cards, uppercase labels.
+
+## Accessibility
+Text contrast at least 4.5:1, visible focus, full keyboard use, real buttons and labels, del and ins elements for the redline, and aria-live for progress.

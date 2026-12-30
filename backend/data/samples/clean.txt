@@ -1,0 +1,11 @@
+VENDOR SERVICES AGREEMENT
+
+This Vendor Services Agreement ("Agreement") is entered into between Harbour Analytics Ltd. ("Vendor") and Zycus Inc. ("Customer").
+
+1. Term and Termination. This Agreement shall commence on the Effective Date and continue for an initial term of 12 months, automatically renewing for successive 12-month terms unless either party provides written notice of non-renewal at least 45 days prior to the end of the then-current term. Either party may decline renewal without penalty. Either party may terminate for convenience upon 60 days' written notice.
+
+2. Fees and Payment. Customer shall pay all undisputed invoiced amounts within 45 days of receipt.
+
+3. Indemnification. Each party shall indemnify, defend, and hold harmless the other party from and against third-party claims arising out of the indemnifying party's breach of this Agreement.
+
+4. Data Ownership. All data processed under this Agreement remains the property of Customer. Vendor may use such data only to provide the services to Customer.
