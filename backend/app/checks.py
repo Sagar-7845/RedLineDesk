@@ -24,7 +24,16 @@ def normalise(text: str) -> str:
 
 
 def quote_is_real(quote: str, clause_text: str) -> bool:
-    return bool(quote.strip()) and normalise(quote) in normalise(clause_text)
+    """A quote shortened with "..." is real only if every part is in the clause, in the same order."""
+    parts = [p.strip() for p in re.split(r"\.{3,}|\u2026|\[\s*(?:\.{3,}|\u2026)\s*\]", normalise(quote))]
+    parts = [p for p in parts if p]
+    clause, position = normalise(clause_text), 0
+    for part in parts:
+        found = clause.find(part, position)
+        if found < 0:
+            return False
+        position = found + len(part)
+    return bool(parts)
 
 
 def tidy(proposed: str, original: str) -> str:

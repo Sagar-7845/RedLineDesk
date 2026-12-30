@@ -104,3 +104,14 @@ def test_only_the_law_clause_may_have_the_blank():
 def test_tidy_keeps_the_vendors_characters():
     assert tidy("a 30\u2011day\u202fperiod of Vendor\u2019s", "Vendor's") == "a 30-day period of Vendor's"
     assert tidy("Vendor\u2019s", "Customer\u2019s") == "Vendor\u2019s"
+
+
+@pytest.mark.parametrize("quote,real", [
+    ("Vendor's liability ... shall not exceed the fees", True),
+    ("Vendor's liability [\u2026] shall not exceed the fees...", True),
+    ("shall not exceed the fees ... Vendor's liability", False),
+    ("Vendor's liability ... shall not exceed ten dollars", False),
+    ("...", False),
+])
+def test_a_shortened_quote_needs_every_part_in_order(quote, real):
+    assert quote_is_real(quote, "Vendor's liability under this Agreement shall not exceed the fees paid.") is real

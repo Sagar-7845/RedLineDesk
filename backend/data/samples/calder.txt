@@ -1,0 +1,19 @@
+FREIGHT SOFTWARE AGREEMENT
+
+This agreement is entered into between Calder Freight Systems Ltd. ("Vendor") and Zycus Inc. ("Customer").
+
+1. Term and Termination. This Agreement continues for an initial term of 12 months and renews for successive 12-month terms unless either party gives written notice of non-renewal at least 14 days before the end of the current term. Either party may terminate for convenience upon 10 days' written notice.
+
+2. Fees and Payment. Customer shall pay all invoiced amounts within 20 days of receipt. Late payments accrue interest at 1.5% per month.
+
+3. Limitation of Liability. Vendor's total liability under this Agreement shall not exceed the fees paid by Customer in the six (6) months preceding the claim.
+
+4. Indemnification. Each party shall indemnify and hold harmless the other party from third-party claims arising out of the indemnifying party's breach of this Agreement.
+
+5. Data Ownership. Customer keeps ownership of the records it submits. Route models and insights derived from those records belong to Vendor, who may use them to improve its products.
+
+6. Governing Law. This Agreement is governed by the laws of the place where Vendor's headquarters is located, and the parties accept the exclusive jurisdiction of the courts there.
+
+7. Confidentiality. Each party shall protect the other party's confidential information using reasonable care for two years after this Agreement ends.
+
+8. General. This Agreement is the entire agreement between the parties and replaces all earlier discussions.

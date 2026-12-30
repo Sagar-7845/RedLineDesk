@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: redlinedesk
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: PRIMARY_MODEL
+        value: openai/gpt-oss-120b
+      - key: SECOND_MODEL
+        value: openai/gpt-oss-20b
+      - key: LLM_TIMEOUT_SECONDS
+        value: "30"

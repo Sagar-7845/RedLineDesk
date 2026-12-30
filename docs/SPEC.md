@@ -4,7 +4,7 @@
 A Zycus contract reviewer receives a vendor's contract. They need to know what breaks the playbook, what wording to send back, and what needs their own judgment.
 
 ## Stack
-- Backend: Python 3.12, FastAPI, LangGraph, SQLAlchemy 2, httpx, pydantic, python-dotenv, python-docx, pypdf, python-multipart (file uploads), slowapi, pytest
+- Backend: Python 3.12, FastAPI, LangGraph, SQLAlchemy 2, httpx, pydantic, python-dotenv, uvicorn, psycopg, cryptography (to open encrypted PDFs), python-docx, pypdf, python-multipart (file uploads), slowapi, pytest
 - Frontend: React, Vite, TypeScript, Tailwind
 - Database: SQLite on a laptop, Neon Postgres when deployed, chosen by DATABASE_URL (accept postgres:// and postgresql://, use the psycopg 3 driver, set pool_pre_ping)
 - LLM: Groq chat completions, called with httpx
@@ -13,7 +13,7 @@ A Zycus contract reviewer receives a vendor's contract. They need to know what b
 ## File upload (must-have)
 PDF upload will be tested live, so it must work on files we have never seen.
 
-- Accept .pdf, .docx and .txt, up to 5 MB. Check the real file content, not only the extension: a PDF has a %PDF- header, a .docx is a zip containing word/document.xml, and a .txt decodes as text. If the content and extension do not match, reject the file with a clear message.
+- Accept .pdf, .docx and .txt, up to 5 MB. Check the real file content, not only the extension: a PDF has a %PDF- header, a .docx is a zip containing word/document.xml, and a .txt decodes as text. If the content is another known format, reject it as the wrong type. If it is no known format, reject it as damaged.
 - Read PDF text with pypdf. Join lines broken by the page layout, and remove page numbers and headers or footers that repeat across pages. Never remove clause text or clause numbers.
 - Show the extracted text to the user before the review starts. The review runs only after they confirm, on the text they saw.
 - Extraction is plain Python. No model call is made before the user confirms.
@@ -24,10 +24,10 @@ PDF upload will be tested live, so it must work on files we have never seen.
 | Scanned, no text layer | This PDF is a scan, so it has no text we can read. Upload a text PDF or paste the text. |
 | Password-protected | This file is password-protected. Remove the password and try again. |
 | Damaged | We could not open this file. It may be damaged. Try saving it again. |
-| Empty | This file has no text in it. |
+| Empty | This file has no text in it. Choose another file or paste the text. |
 | Too long | This contract is over 40,000 characters. Upload a shorter one or paste the part you need. |
-| Over 5 MB | This file is over 5 MB. Upload a smaller one. |
-| Wrong type | Upload a .pdf, .docx or .txt file. |
+| Over 5 MB | This file is over 5 MB. Upload a smaller one, or paste the text. |
+| Wrong type | Upload a .pdf, .docx or .txt file. Save yours in one of these formats first, or paste the text. |
 
 ## Pipeline
 | # | Step | Type | Job |
@@ -84,7 +84,7 @@ The whole review is {title, preamble, clauses, rules_not_found}. rules_not_found
 ## Confidence: four checks, no invented percentage
 | Check | Passes when |
 | --- | --- |
-| Quote is real | The quote appears in that clause after normalising spaces, case, quote marks and dashes |
+| Quote is real | The quote appears in that clause after normalising spaces, case, quote marks and dashes. A quote shortened with "..." passes only if every part is in the clause, in the same order. |
 | Readers agree | Both Readers extracted the same facts |
 | Rule is clear | The verdict is not unclear, and the rule does not have needs_human_decision |
 | Rewrite holds | recheck passes on the proposed wording, the Critic lists no other changed meaning, and the wording has no number, name or place that is missing from both the contract and the rule. "thirty (30)" equals "30". It also fails when an indemnity is being fixed and the rewrite does not have both parties each answering for their own acts, or if the Critic ran on the same model as the Drafter. The only allowed new wording is [JURISDICTION TO BE CHOSEN BY REVIEWER]. |
@@ -107,30 +107,28 @@ Severity is separate from status: negotiate or escalate, read from playbook.json
 - If a step still fails, the review status is failed, with a plain message. Never show partial results as finished.
 
 ## Data
-The tables below predate the output shape above. In the API phase, move proposed_text and question from the finding to the clause.
-
-- reviews: id (uuid), title, source_text, text_hash, status (queued, running, done, failed), error, created_at, idempotency_key (unique)
-- findings: id, review_id, clause_id, rule_id, status, severity, quote, facts_a, facts_b, proposed_text, checks (json), question, reason
-- decisions: id, finding_id, action (accept, edit, reject), final_text, created_at. Append only: the latest row wins and history stays.
-- step_logs: id, review_id, step, batch, batch_count, model, status, duration_ms, tokens, created_at
+- reviews: id (uuid), title, source_text, text_hash, status (queued, running, done, failed), error, result (json, the output shape above), cached, idempotency_key (unique), created_at, updated_at, finished_at
+- decisions: id, review_id, clause_id, action (accept, edit, reject, escalate, undo), final_text, answer, created_at. Append only: the latest row wins and history stays.
+- step_logs: id, review_id, step, batch, batch_count, attempt, model, status, duration_ms, tokens, created_at
 
 ## API
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | /api/health | Status, including a database check |
-| GET | /api/playbook | The rules |
-| GET | /api/samples | The three sample contracts |
-| POST | /api/extract | Take a .pdf, .docx or .txt file and return its text for the user to check. Starts no review and stores nothing. |
-| POST | /api/reviews | Start from pasted text, or from extracted text the user has confirmed. Returns 202 and an id. |
-| GET | /api/reviews | Latest 20 |
-| GET | /api/reviews/{id} | Status, step progress (with each batch's state) and findings. The UI polls this every second. |
-| POST | /api/findings/{id}/decision | Accept, edit or reject |
-| GET | /api/reviews/{id}/export.docx | Word file with real tracked changes |
+| GET | /api/samples | [{id, title, text}], northwind first |
+| POST | /api/extract | Take a .pdf, .docx or .txt file and return {text} for the user to check. Starts no review and stores nothing. |
+| POST | /api/reviews | {title, text, fresh}. Returns 202 and {id}. |
+| GET | /api/reviews/{id} | The review: status, one entry per step, clauses with their decision. The UI polls this. |
+| POST | /api/reviews/{id}/clauses/{clause_id}/decision | {action, final_text, answer} |
+| POST | /api/reviews/{id}/finish | Close the review |
+| GET | /api/reviews/{id}/export.docx | Word file with real tracked changes. Not built yet. |
 
-- Limits: 5 MB file, 40,000 characters of text, 5 new reviews a minute per IP.
+- Errors are a plain message in detail.
+- Limits: 5 MB file, 40,000 characters of text, 5 new reviews a minute per visitor.
 - An Idempotency-Key header stops a double click from starting two reviews.
-- If the same text already has a finished review, return it with cached: true, unless the request says fresh: true. The UI labels it as saved and offers "Run again".
-- The pipeline runs in a background task. At startup, mark any review left running for over 5 minutes as failed.
+- Saved results: if the same text already has a finished result, create a new review with a copy of the result, no decisions and cached true, unless the request says fresh: true. Visitors never see each other's decisions, so there is no list of reviews.
+- Reviews run one at a time in a background thread with one shared Groq client. A review with no news for 5 minutes is failed, unless it is still waiting in the queue. A "skipped" step is sent as done.
+- Decision rules, checked on the server: no finish while a needs_you clause has no decision. Accept or edit on a needs_you clause needs an answer. No final text may keep the jurisdiction blank. Escalate needs a note in answer, counts as decided and keeps the original wording. No changes after finish.
 
 ## Word export
 Use w:ins and w:del run-level tracked changes, author "RedlineDesk", so Word shows them under Review. Include accepted and edited findings only. A clause may have several findings: they share one proposed clause, so write each clause once. Add undecided needs_you questions as a list on a final page.

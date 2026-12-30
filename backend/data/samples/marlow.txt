@@ -1,0 +1,7 @@
+CLOUD SERVICES AGREEMENT
+
+This agreement is entered into between Marlow Cloud GmbH ("Vendor") and Zycus Inc. ("Customer").
+
+1. Termination. Either party may terminate for convenience upon reasonable prior written notice.
+
+2. Limitation of Liability. Vendor's total liability shall not exceed the fees paid in the twelve (12) months preceding the claim.
