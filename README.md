@@ -223,12 +223,7 @@ cd frontend && npm test
 
 We also left out accounts, a playbook editor and extra servers, to keep a one-day project small enough to test well.
 
-## Updates after submission
 
-Anything merged into `main` after 7:44 PM IST on 30 December 2026 is listed here.
-
-- **Report in everyday words.** The summary now starts with "In short", explains each clause under four plain headings, and ends with next steps.
-- **This README**, with the architecture diagrams and pictures.
 
 ---
 
