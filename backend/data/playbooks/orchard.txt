@@ -1,0 +1,6 @@
+Orchard Retail buying rules
+
+1. We must have at least 45 days to pay an invoice. Paying sooner strains our cash flow.
+2. The supplier may not raise prices by more than 4% in any year.
+3. The supplier must tell us before it uses a subcontractor.
+4. The supplier must carry product liability insurance.
