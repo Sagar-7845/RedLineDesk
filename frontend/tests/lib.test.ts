@@ -5,6 +5,7 @@ import { changeDraft, clearDrafts, loadDrafts } from '../src/lib/drafts.ts'
 import { countChars, fileProblem, MAX_BYTES } from '../src/lib/file.ts'
 import { findQuote, markParts, replaceQuote } from '../src/lib/quote.ts'
 import { vendorChanges, vendorReply } from '../src/lib/reply.ts'
+import { changedSentences, finalText, reportGroups, reportSentence, sentences } from '../src/lib/report.ts'
 import { withClosed, withOpened } from '../src/lib/tabs.ts'
 import {
   allSteps, clauseState, currentText, nextOpenClause, headingLength, isDecidable, passesButHides, PLACE_BLANK, proposedWith, readersDisagree, tabStatus, tally,
@@ -188,9 +189,9 @@ test('the vendor reply holds accepted and edited changes, and nothing internal',
     clause('6', 'accept', 'old  6', { proposed_text: null }),
   ] } as never
   const changes = vendorChanges(review)
-  assert.deepEqual(changes.map((c) => c.after), ['new 1', 'mine 2'])
+  assert.deepEqual(changes.map((c) => c.sentences[0].after), ['new 1', 'mine 2'])
   const text = vendorReply(changes)
-  assert.match(text, /propose 2 changes/)
+  assert.match(text, /ask for 2 changes/)
   assert.match(text, /old 1[^]*new 1[^]*normal payment cycle[^]*mine 2[^]*what each party commits to/)
   assert.doesNotMatch(text, /INTERNAL|escalat|negotiate|playbook|old [3-6]/i)
 })
@@ -204,4 +205,20 @@ test('only short one-line replacements are written above', () => {
   assert.equal(fitsAbove(del('15'), ins('30\nand')), false)
   assert.equal(fitsAbove(del('15'), undefined), false)
   assert.equal(fitsAbove(ins('15'), ins('30')), false)
+})
+
+test('only the changed sentences are reported', () => {
+  assert.deepEqual(sentences('Acme Ltd. The Vendor pays. See No. Five. Done.'), ['Acme Ltd. The Vendor pays.', 'See No. Five.', 'Done.'])
+  assert.deepEqual(changedSentences('A stays. Pay in 10 days. B stays.', 'A stays. Pay in 30 days. New one. B stays.'),
+    [{ before: 'Pay in 10 days.', after: 'Pay in 30 days. New one.' }])
+  assert.deepEqual(changedSentences('A.  B b.', 'Aa. B b. Cc.'), [{ before: 'A. B b.', after: 'Aa. B b. Cc.' }])
+  assert.deepEqual(changedSentences('Same  text.', 'Same text.'), [])
+})
+test('report groups: unchanged accepts and rejects are kept, undecided wording is never used', () => {
+  const c = (clause_id: string, action: string | null, final_text: string | null) =>
+    ({ ...base, clause_id, original_text: 'old', proposed_text: 'new', status: 'suggested', decision: action && { action, final_text, answer: null } })
+  const clauses = [c('1', 'accept', 'new'), c('2', 'accept', 'old'), c('3', 'reject', 'old'), c('4', 'escalate', 'old'), c('5', null, null)]
+  const groups = reportGroups({ clauses } as never)
+  assert.equal(reportSentence(groups), '1 change to send, 1 escalated, 2 kept as written, 1 without a decision.')
+  assert.deepEqual(clauses.map((x) => finalText(x as never)), ['new', 'old', 'old', 'old', 'old'])
 })

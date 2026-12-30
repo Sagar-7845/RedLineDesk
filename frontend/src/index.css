@@ -87,6 +87,9 @@
   .btn:disabled {
     @apply cursor-not-allowed border-line bg-desk text-ink-soft;
   }
+  .card {
+    @apply rounded border border-line bg-sheet;
+  }
   .link {
     @apply rounded font-medium text-action underline underline-offset-3;
   }
@@ -140,6 +143,15 @@
 @keyframes appear {
   from {
     opacity: 0;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+  @page {
+    margin: 18mm;
   }
 }
 

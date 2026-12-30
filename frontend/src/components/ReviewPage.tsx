@@ -8,12 +8,15 @@ import { loadSource, newKey, saveSource } from '../lib/source'
 import { openTab, setTabStatus } from '../lib/tabs'
 import type { Review } from '../types'
 import { ProgressScreen } from './ProgressScreen'
+import { Report } from './Report'
 import { ReviewScreen } from './ReviewScreen'
 import { TopBar } from './TopBar'
 
 export function ReviewPage({ id }: { id: string }) {
   const [review, setReview] = useState<Review | null>(null)
   const [missing, setMissing] = useState(false)
+  // A finished review opens on its report. Only "Back to review" leaves it.
+  const [reading, setReading] = useState(false)
   const [lost, setLost] = useState(false)
 
   useEffect(() => {
@@ -78,10 +81,30 @@ export function ReviewPage({ id }: { id: string }) {
         )}
       </Message>
     )
+  } else if (review?.finished_at && !reading) {
+    body = (
+      <Report
+        review={review}
+        onBack={() => {
+          setReading(true)
+          window.scrollTo(0, 0)
+        }}
+      />
+    )
   } else if (review?.status === 'done') {
     body = (
       <ReviewScreen
         first={review}
+        onFinished={(finished) => {
+          setReview(finished)
+          setTabStatus(id, tabStatus(finished))
+          setReading(false)
+          window.scrollTo(0, 0)
+        }}
+        onOpenReport={() => {
+          setReading(false)
+          window.scrollTo(0, 0)
+        }}
         runAgain={source && <RunAgain source={source} label="Run again" className="link" />}
       />
     )

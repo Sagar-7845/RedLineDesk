@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { api } from '../api'
 import { changeDraft, clearDrafts, loadDrafts } from '../lib/drafts'
 import { messageOf } from '../lib/errors'
@@ -8,9 +8,7 @@ import { setTabStatus } from '../lib/tabs'
 import type { DecisionRequest, Review } from '../types'
 import { ClauseRow } from './ClauseRow'
 import { FinishBar } from './FinishBar'
-import { Summary } from './Summary'
 import { Tracker } from './Tracker'
-import { VendorReply } from './VendorReply'
 
 const NO_DRAFT = {}
 
@@ -23,21 +21,20 @@ export function goToClause(clauseId: string) {
   heading?.focus({ preventScroll: true })
 }
 
-export function ReviewScreen({ first, runAgain }: { first: Review; runAgain: ReactNode }) {
+interface Props {
+  first: Review
+  runAgain: ReactNode
+  onFinished: (review: Review) => void
+  onOpenReport: () => void
+}
+
+export function ReviewScreen({ first, runAgain, onFinished, onOpenReport }: Props) {
   const [review, setReview] = useState(first)
   const [selected, setSelected] = useState<string | null>(null)
   const [filter, setFilter] = useState<Filter | null>(null)
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set())
   const [drafts, setDrafts] = useState(() => loadDrafts(first.id))
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const summary = useRef<HTMLHeadingElement>(null)
-  const justFinished = useRef(false)
-
-  useEffect(() => {
-    if (!review.finished_at || !justFinished.current) return
-    window.scrollTo(0, 0)
-    summary.current?.focus({ preventScroll: true })
-  }, [review.finished_at])
 
   useEffect(() => setTabStatus(review.id, tabStatus(review)), [review])
 
@@ -76,11 +73,8 @@ export function ReviewScreen({ first, runAgain }: { first: Review; runAgain: Rea
 
   async function finish() {
     await api.finish(review.id)
-    justFinished.current = true
     clearDrafts(review.id)
-    setDrafts({})
-    setFilter(null)
-    setReview((r) => ({ ...r, finished_at: new Date().toISOString() }))
+    onFinished({ ...review, finished_at: new Date().toISOString() })
   }
 
   function pickFilter(next: Filter | null) {
@@ -104,10 +98,14 @@ export function ReviewScreen({ first, runAgain }: { first: Review; runAgain: Rea
     <>
       <main className="mx-auto max-w-[1360px] px-4 py-6 wide:px-6">
         {review.finished_at && (
-          <>
-            <Summary ref={summary} review={review} />
-            <VendorReply review={review} />
-          </>
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded border border-line bg-sheet p-4">
+            <p>
+              <span className="font-semibold">This review is finished.</span> You can read it, but not change it.
+            </p>
+            <button type="button" className="btn btn-main" onClick={onOpenReport}>
+              Open the report
+            </button>
+          </div>
         )}
         <ResultLine review={review} filter={filter} onFilter={pickFilter} />
         {review.cached && (

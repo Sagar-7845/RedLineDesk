@@ -8,7 +8,7 @@ export function TopBar({ title, reviewId = null }: { title?: string; reviewId?: 
   }, [title])
 
   return (
-    <header>
+    <header className="print:hidden">
       <div className="bg-sheet">
         <div className="mx-auto flex h-14 max-w-[1360px] items-center gap-3 px-4 wide:px-6">
           <span className="font-semibold">RedlineDesk</span>
