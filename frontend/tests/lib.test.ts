@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { diffWords } from '../src/lib/diff.ts'
+import { diffWords, fitsAbove } from '../src/lib/diff.ts'
 import { changeDraft, clearDrafts, loadDrafts } from '../src/lib/drafts.ts'
 import { countChars, fileProblem, MAX_BYTES } from '../src/lib/file.ts'
 import { findQuote, markParts, replaceQuote } from '../src/lib/quote.ts'
@@ -193,4 +193,15 @@ test('the vendor reply holds accepted and edited changes, and nothing internal',
   assert.match(text, /propose 2 changes/)
   assert.match(text, /old 1[^]*new 1[^]*normal payment cycle[^]*mine 2[^]*what each party commits to/)
   assert.doesNotMatch(text, /INTERNAL|escalat|negotiate|playbook|old [3-6]/i)
+})
+
+test('only short one-line replacements are written above', () => {
+  const del = (text: string) => ({ kind: 'del' as const, text })
+  const ins = (text: string) => ({ kind: 'ins' as const, text })
+  assert.equal(fitsAbove(del('15'), ins('30')), true)
+  assert.equal(fitsAbove(del('x'.repeat(24)), ins('y')), true)
+  assert.equal(fitsAbove(del('x'.repeat(25)), ins('y')), false)
+  assert.equal(fitsAbove(del('15'), ins('30\nand')), false)
+  assert.equal(fitsAbove(del('15'), undefined), false)
+  assert.equal(fitsAbove(ins('15'), ins('30')), false)
 })

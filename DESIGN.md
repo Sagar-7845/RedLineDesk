@@ -12,8 +12,8 @@ A lawyer's marked-up copy. The contract is a sheet of paper in the middle, with 
 | ink-soft | #55615B | Secondary text |
 | line | #CDD3CF | Borders |
 | action | #0E5A47 | Main button, focus ring, selected clause |
-| cut | #B3261E | Deleted words only, struck through |
-| add | #1B4FC4 | Inserted words only, underlined |
+| cut | #B3261E | Deleted words only, struck through or crossed by the pen line |
+| add | #1B4FC4 | Inserted words only, underlined or written above |
 | ask | #8A5200 on #FFF3DC | Needs you |
 
 Red and blue belong to the redline, as in Word. Never use them for buttons, badges or decoration. Never show a state by colour alone.
@@ -58,6 +58,11 @@ A compact list above the contract. Each clause has one state in words: To review
 
 - Half-typed answers, edits and notes are kept in this browser until they are saved, cancelled or the review is finished. That clause shows "In progress".
 - "Escalate" asks for a short note. It counts as decided, keeps the original wording, and has its own group in the summary.
+
+## Redline
+- A short replacement looks like a lawyer's pen: a thin, slightly uneven red line through the old words, and the new words above them in blue. The line of text grows to make room, so nothing overlaps.
+- Longer changes, and words only added or only removed, stay inline: struck through in red, underlined in blue.
+- Always del and ins elements.
 
 ## Reply to vendor
 Shown after finishing. An editable message built in code from accepted and edited changes only: clause, current wording, proposed wording and one polite line of reason. It never includes internal notes, severity, answers, escalated, rejected, undecided or unchanged clauses. "Copy" copies it. The text says that nothing is sent automatically.

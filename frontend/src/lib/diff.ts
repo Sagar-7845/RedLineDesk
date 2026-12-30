@@ -3,6 +3,14 @@ export interface DiffPart {
   text: string
 }
 
+const PEN_LIMIT = 24
+
+/** True when a replacement is short enough to write above the old words. */
+export const fitsAbove = (removed: DiffPart, added: DiffPart | undefined) =>
+  removed.kind === 'del' &&
+  added?.kind === 'ins' &&
+  [removed, added].every(({ text }) => text.length <= PEN_LIMIT && !text.includes('\n'))
+
 interface Token {
   word: string
   space: string

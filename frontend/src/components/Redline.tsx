@@ -1,5 +1,5 @@
 import { Fragment, memo, useMemo } from 'react'
-import { diffWords } from '../lib/diff'
+import { diffWords, fitsAbove } from '../lib/diff'
 import { markParts, type Mark, type Piece } from '../lib/quote'
 
 interface Props {
@@ -46,6 +46,18 @@ export const Redline = memo(
             {numbers([piece])}
           </Fragment>
         ))
+      if (fitsAbove(part, parts[i + 1]))
+        return (
+          <Fragment key={i}>
+            <span className="pen">
+              <ins>{parts[i + 1].text}</ins>
+              <del>{pieces[i].map(quoted)}</del>
+            </span>
+            {numbers(pieces[i])}
+          </Fragment>
+        )
+      // Already written above the words it replaces.
+      if (part.kind === 'ins' && i > 0 && fitsAbove(parts[i - 1], part)) return null
       if (part.kind === 'del')
         return (
           <Fragment key={i}>
