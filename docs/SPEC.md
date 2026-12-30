@@ -4,7 +4,7 @@
 A Zycus contract reviewer receives a vendor's contract. They need to know what breaks the playbook, what wording to send back, and what needs their own judgment.
 
 ## Stack
-- Backend: Python 3.12, FastAPI, LangGraph, SQLAlchemy 2, httpx, python-docx, pypdf, python-multipart (file uploads), slowapi, pytest
+- Backend: Python 3.12, FastAPI, LangGraph, SQLAlchemy 2, httpx, pydantic, python-dotenv, python-docx, pypdf, python-multipart (file uploads), slowapi, pytest
 - Frontend: React, Vite, TypeScript, Tailwind
 - Database: SQLite on a laptop, Neon Postgres when deployed, chosen by DATABASE_URL (accept postgres:// and postgresql://, use the psycopg 3 driver, set pool_pre_ping)
 - LLM: Groq chat completions, called with httpx
@@ -32,16 +32,16 @@ PDF upload will be tested live, so it must work on files we have never seen.
 ## Pipeline
 | # | Step | Type | Job |
 | --- | --- | --- | --- |
-| 1 | split_clauses | Tool | Split numbered clauses. If clauses are not numbered, split by headings, then by paragraphs. Keep the exact text and character offsets. |
+| 1 | split_clauses | Tool | Split numbered clauses. If clauses are not numbered, split by headings, then by paragraphs. Keep the exact text and character offsets. The title and opening paragraph are kept apart as the preamble. |
 | 2 | Reader | Agent, PRIMARY_MODEL | For each clause, extract facts and an exact quote for each playbook rule. List terms no rule covers. |
 | 3 | Second Reader | Agent, SECOND_MODEL | Same job on a different model. Never sees the first Reader's output. |
 | 4 | check_playbook | Tool | Look up each rule and compare the facts in plain Python. Returns pass, deviation or unclear. |
 | 5 | Drafter | Agent, PRIMARY_MODEL | Write the full replacement clause for each clause with a deviation or unclear result. Change only what the rule needs. |
-| 6 | Critic | Agent, SECOND_MODEL | Read the proposed clause from scratch, extract its facts again, and list any other meaning that changed. |
+| 6 | Critic | Agent, SECOND_MODEL | Read the proposed clause from scratch, extract its facts again, and list each change in meaning with the rule that needed it, or none. |
 | 7 | recheck | Tool | Run check_playbook on the Critic's facts. If it fails, return to the Drafter once with the reason. |
 | 8 | route | Tool | Apply the four checks below. |
 
-Steps 2 and 3 run in parallel. Steps 5 to 7 form a loop with at most one retry. Build it as a LangGraph graph. Batch all clauses into one call per agent, because the free tier limits requests and tokens per minute. If a contract is too big for one call, split it into batches of whole clauses, pace them within Groq's request and token limits, and merge the results before check_playbook. A rule is "not found in contract" only if no batch found it. If any batch fails, the review fails. For long contracts, the screen shows progress for each batch, for example "Reader: batch 2 of 5".
+Steps 2 and 3 run in parallel. Steps 5 to 7 form a loop with at most one retry. Build it as a LangGraph graph. Skip steps 5 to 7 when nothing needs fixing. Every step reports its start, end, time and result through a callback. Send all clauses in one call per agent, because the free tier limits requests and tokens per minute (about 8,000 tokens a minute per model). If a contract is too big for one call, split it into batches of whole clauses, pace them within Groq's request and token limits, and merge the results before check_playbook. A rule is "not found in contract" only if no batch found it. If any batch fails, the review fails. For long contracts, the screen shows progress for each batch, for example "Reader: batch 2 of 5".
 
 A person then accepts, edits or rejects each finding. Nothing is accepted automatically. Decisions are database rows, not graph state, so a restart loses nothing.
 
@@ -50,30 +50,49 @@ Every field may be null, meaning "the clause does not say".
 - termination_notice_days: integer
 - renewal_notice_days: integer
 - renewal_penalty_free: boolean
-- payment_days: integer, the shortest period in the clause
+- payment_days: integer. The Readers list every payment period and Python takes the shortest.
 - cap_months: number
 - data_owner: zycus_side, vendor, split
 - indemnity: mutual, customer_only, vendor_only, unequal
 - law_basis: neutral, zycus_side, vendor_home, other
 
+Python treats a number of days or months, or a "no penalty" claim, as null when the clause has no words behind it.
+
 Each reading is {clause_id, rule_id, facts, quote}. Also return uncovered_terms: [{clause_id, quote, why_it_matters}], covering only terms with commercial or legal effect that no rule covers. A rule absent from the contract is listed as "not found in contract".
+
+## Output shape
+The backend and frontend share these exact names.
+- Clause result: clause_id, heading, original_text, proposed_text (or null), status, severity (or null), question (or null), findings, uncovered_terms
+- Finding: rule_id, rule_text, verdict, status, severity, reason, quote, checks, reader_a, reader_b
+- Check: name, passed, detail
+- Uncovered term: quote, why_it_matters
+- verdict: pass, deviation, unclear
+- status: suggested, needs_you, compliant, not_covered
+- severity: negotiate, escalate
+
+Each clause has one rewritten version that fixes all its findings. If any finding is needs_you, the clause is needs_you. Otherwise, if any is suggested, the clause is suggested. The highest severity among findings that need action wins.
+
+The whole review is {title, preamble, clauses, rules_not_found}. rules_not_found lists {rule_id, rule_text} for rules absent from the contract.
 
 ## Verdict from check_playbook
 - deviation: any fact fails its rule
 - unclear: nothing fails, but a needed fact is null
 - pass: every needed fact is present and passes
+- law_basis "other" is unclear, because the contract does not show whose side the place is on
+- If the two Readers lead to different verdicts, the worse one is used and "Readers agree" fails
 
 ## Confidence: four checks, no invented percentage
 | Check | Passes when |
 | --- | --- |
-| Quote is real | The quote appears in that clause after normalising spaces, case and quote marks |
+| Quote is real | The quote appears in that clause after normalising spaces, case, quote marks and dashes |
 | Readers agree | Both Readers extracted the same facts |
 | Rule is clear | The verdict is not unclear, and the rule does not have needs_human_decision |
-| Rewrite holds | recheck passes on the proposed wording, and the Critic lists no other changed meaning |
+| Rewrite holds | recheck passes on the proposed wording, the Critic lists no other changed meaning, and the wording has no number, name or place that is missing from both the contract and the rule. "thirty (30)" equals "30". It also fails when an indemnity is being fixed and the rewrite does not have both parties each answering for their own acts, or if the Critic ran on the same model as the Drafter. The only allowed new wording is [JURISDICTION TO BE CHOSEN BY REVIEWER]. |
 
 ## Status
 - suggested: deviation, and all four checks pass
 - needs_you: deviation or unclear, and any check fails. Show which check failed and the exact question to answer. Still show a draft when there is one, labelled as a draft.
+- A rule with needs_human_decision is always needs_you, with the question from the playbook, even when the verdict is pass.
 - compliant: pass, the quote is real and the Readers agree. If either fails, needs_you.
 - not_covered: a term no rule covers, or a clause with no matching rule. The label says "No rule covers this". It never says approved.
 
@@ -82,12 +101,14 @@ Severity is separate from status: negotiate or escalate, read from playbook.json
 ## LLM calls
 - POST https://api.groq.com/openai/v1/chat/completions
 - Use response_format json_schema with strict true. Every property is in required, every object has additionalProperties false, and optional values use a union with null.
-- temperature 0, reasoning_effort low. Keep each call below about 3,000 total tokens. Larger contracts use more batches, not bigger calls.
+- temperature 0, reasoning_effort low. Set a maximum output size on every call. Prompt plus maximum output must stay under 8,000 tokens. Larger contracts use more batches, not bigger calls.
 - Timeout from LLM_TIMEOUT_SECONDS. On a timeout, 429 or 5xx, wait (respect retry-after, at most 20 seconds) and retry once, then fall back to the other model once. If the two Readers end up on the same model, record it and mark "Readers agree" as failed.
-- Validate every response with Pydantic. An invalid response counts as a failure, never as compliant.
+- Validate every response with Pydantic. An invalid response counts as a failed attempt, so it gets the same one retry and then the other model. It is never read as compliant.
 - If a step still fails, the review status is failed, with a plain message. Never show partial results as finished.
 
 ## Data
+The tables below predate the output shape above. In the API phase, move proposed_text and question from the finding to the clause.
+
 - reviews: id (uuid), title, source_text, text_hash, status (queued, running, done, failed), error, created_at, idempotency_key (unique)
 - findings: id, review_id, clause_id, rule_id, status, severity, quote, facts_a, facts_b, proposed_text, checks (json), question, reason
 - decisions: id, finding_id, action (accept, edit, reject), final_text, created_at. Append only: the latest row wins and history stays.

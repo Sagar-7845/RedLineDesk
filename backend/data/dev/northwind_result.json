@@ -1,0 +1,498 @@
+{
+  "sample": "northwind",
+  "seconds": 17.8,
+  "tokens": 14112,
+  "steps": [
+    {
+      "step": "Split clauses",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": null,
+      "tokens": 0,
+      "result": "8 clauses",
+      "started_at": "2026-12-30T12:35:37.455+00:00",
+      "ended_at": "2026-12-30T12:35:37.455+00:00",
+      "duration_ms": 0
+    },
+    {
+      "step": "Second Reader",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": "openai/gpt-oss-20b",
+      "tokens": 3704,
+      "result": "7 rule matches in 8 clauses",
+      "started_at": "2026-12-30T12:35:37.476+00:00",
+      "ended_at": "2026-12-30T12:35:39.685+00:00",
+      "duration_ms": 2203
+    },
+    {
+      "step": "Reader",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": "openai/gpt-oss-120b",
+      "tokens": 3679,
+      "result": "7 rule matches in 8 clauses",
+      "started_at": "2026-12-30T12:35:37.461+00:00",
+      "ended_at": "2026-12-30T12:35:39.877+00:00",
+      "duration_ms": 2422
+    },
+    {
+      "step": "Check playbook",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": null,
+      "tokens": 0,
+      "result": "7 of 7 rule matches need work",
+      "started_at": "2026-12-30T12:35:39.878+00:00",
+      "ended_at": "2026-12-30T12:35:39.880+00:00",
+      "duration_ms": 0
+    },
+    {
+      "step": "Drafter",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": "openai/gpt-oss-120b",
+      "tokens": 2811,
+      "result": "6 clauses rewritten",
+      "started_at": "2026-12-30T12:35:39.918+00:00",
+      "ended_at": "2026-12-30T12:35:41.703+00:00",
+      "duration_ms": 1781
+    },
+    {
+      "step": "Critic",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": "openai/gpt-oss-20b",
+      "tokens": 3918,
+      "result": "0 changes no rule needed",
+      "started_at": "2026-12-30T12:35:41.707+00:00",
+      "ended_at": "2026-12-30T12:35:54.851+00:00",
+      "duration_ms": 13140
+    },
+    {
+      "step": "Recheck",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": null,
+      "tokens": 0,
+      "result": "6 of 6 rewrites hold",
+      "started_at": "2026-12-30T12:35:54.852+00:00",
+      "ended_at": "2026-12-30T12:35:54.859+00:00",
+      "duration_ms": 0
+    },
+    {
+      "step": "Route",
+      "status": "done",
+      "batch": 1,
+      "batch_count": 1,
+      "attempt": 1,
+      "model": null,
+      "tokens": 0,
+      "result": "4 suggested, 2 need you",
+      "started_at": "2026-12-30T12:35:54.861+00:00",
+      "ended_at": "2026-12-30T12:35:54.863+00:00",
+      "duration_ms": 0
+    }
+  ],
+  "result": {
+    "title": "VENDOR SERVICES AGREEMENT",
+    "preamble": "VENDOR SERVICES AGREEMENT\n\nThis Vendor Services Agreement (\"Agreement\") is entered into between Northwind Vendor Solutions Pvt. Ltd. (\"Vendor\") and Zycus Inc. (\"Customer\").",
+    "clauses": [
+      {
+        "clause_id": "1",
+        "heading": "Term and Termination",
+        "original_text": "1. Term and Termination. This Agreement shall commence on the Effective Date and continue for an initial term of 12 months, automatically renewing for successive 12-month terms unless either party provides written notice of non-renewal at least 10 days prior to the end of the then-current term. Either party may terminate for convenience upon 7 days' written notice.",
+        "proposed_text": "1. Term and Termination. This Agreement shall commence on the Effective Date and continue for an initial term of 12 months, automatically renewing for successive 12-month terms unless either party provides written notice of non-renewal at least 30 days prior to the end of the then-current term, and non-renewal carries no penalty. Either party may terminate for convenience upon 30 days' written notice.",
+        "status": "suggested",
+        "severity": "negotiate",
+        "question": null,
+        "findings": [
+          {
+            "rule_id": "termination_notice",
+            "rule_text": "Termination for convenience requires at least 30 days' written notice.",
+            "verdict": "deviation",
+            "status": "suggested",
+            "severity": "negotiate",
+            "reason": "The clause gives 7 days' notice to terminate for convenience.",
+            "quote": "Either party may terminate for convenience upon 7 days' written notice.",
+            "checks": [
+              {
+                "name": "Quote is real",
+                "passed": true,
+                "detail": "The quote is in the clause."
+              },
+              {
+                "name": "Readers agree",
+                "passed": true,
+                "detail": "Both Readers found the same facts."
+              },
+              {
+                "name": "Rule is clear",
+                "passed": true,
+                "detail": "The clause gives every fact this rule needs."
+              },
+              {
+                "name": "Rewrite holds",
+                "passed": true,
+                "detail": "The new wording passes the rule and changes nothing else."
+              }
+            ],
+            "reader_a": {
+              "termination_notice_days": 7
+            },
+            "reader_b": {
+              "termination_notice_days": 7
+            }
+          },
+          {
+            "rule_id": "auto_renewal",
+            "rule_text": "Auto-renewal terms must include a notice period of at least 30 days before renewal, and must be cancellable without penalty.",
+            "verdict": "deviation",
+            "status": "suggested",
+            "severity": "negotiate",
+            "reason": "The clause asks for 10 days' notice to stop the renewal. The clause does not say whether renewal can be declined without a penalty.",
+            "quote": "automatically renewing for successive 12-month terms unless either party provides written notice of non-renewal at least 10 days prior to the end of the then-current term",
+            "checks": [
+              {
+                "name": "Quote is real",
+                "passed": true,
+                "detail": "The quote is in the clause."
+              },
+              {
+                "name": "Readers agree",
+                "passed": true,
+                "detail": "Both Readers found the same facts."
+              },
+              {
+                "name": "Rule is clear",
+                "passed": true,
+                "detail": "The clause gives every fact this rule needs."
+              },
+              {
+                "name": "Rewrite holds",
+                "passed": true,
+                "detail": "The new wording passes the rule and changes nothing else."
+              }
+            ],
+            "reader_a": {
+              "renewal_notice_days": 10,
+              "renewal_penalty_free": null
+            },
+            "reader_b": {
+              "renewal_notice_days": 10,
+              "renewal_penalty_free": null
+            }
+          }
+        ],
+        "uncovered_terms": [
+          {
+            "quote": "initial term of 12 months",
+            "why_it_matters": "Specifies the fixed initial duration of the agreement."
+          }
+        ]
+      },
+      {
+        "clause_id": "2",
+        "heading": "Fees and Payment",
+        "original_text": "2. Fees and Payment. Customer shall pay all invoiced amounts within 15 days of receipt. Late payments shall accrue interest at 2% per month.",
+        "proposed_text": "2. Fees and Payment. Customer shall pay all invoiced amounts within 30 days of receipt. Late payments shall accrue interest at 2% per month.",
+        "status": "suggested",
+        "severity": "escalate",
+        "question": null,
+        "findings": [
+          {
+            "rule_id": "payment_terms",
+            "rule_text": "Payment terms should be Net 30 or longer; anything shorter needs escalation.",
+            "verdict": "deviation",
+            "status": "suggested",
+            "severity": "escalate",
+            "reason": "The shortest payment period is 15 days.",
+            "quote": "Customer shall pay all invoiced amounts within 15 days of receipt.",
+            "checks": [
+              {
+                "name": "Quote is real",
+                "passed": true,
+                "detail": "The quote is in the clause."
+              },
+              {
+                "name": "Readers agree",
+                "passed": true,
+                "detail": "Both Readers found the same facts."
+              },
+              {
+                "name": "Rule is clear",
+                "passed": true,
+                "detail": "The clause gives every fact this rule needs."
+              },
+              {
+                "name": "Rewrite holds",
+                "passed": true,
+                "detail": "The new wording passes the rule and changes nothing else."
+              }
+            ],
+            "reader_a": {
+              "payment_days": 15
+            },
+            "reader_b": {
+              "payment_days": 15
+            }
+          }
+        ],
+        "uncovered_terms": [
+          {
+            "quote": "Late payments shall accrue interest at 2% per month.",
+            "why_it_matters": "Sets an interest charge for overdue invoices."
+          }
+        ]
+      },
+      {
+        "clause_id": "3",
+        "heading": "Limitation of Liability",
+        "original_text": "3. Limitation of Liability. VENDOR'S TOTAL LIABILITY UNDER THIS AGREEMENT, WHETHER IN CONTRACT, TORT, OR OTHERWISE, SHALL NOT EXCEED THE FEES PAID BY CUSTOMER IN THE THREE (3) MONTHS PRECEDING THE CLAIM. IN NO EVENT SHALL VENDOR BE LIABLE FOR ANY INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES.",
+        "proposed_text": "3. Limitation of Liability. VENDOR'S TOTAL LIABILITY UNDER THIS AGREEMENT, WHETHER IN CONTRACT, TORT, OR OTHERWISE, SHALL NOT EXCEED THE FEES PAID BY CUSTOMER IN THE TWELVE (12) MONTHS PRECEDING THE CLAIM. IN NO EVENT SHALL VENDOR BE LIABLE FOR ANY INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES.",
+        "status": "needs_you",
+        "severity": "escalate",
+        "question": "The rule sets a maximum of 12 months. Here the cap limits what the Vendor owes Zycus, so a low cap hurts Zycus. Is 12 months a ceiling or a floor when Zycus is the customer?",
+        "findings": [
+          {
+            "rule_id": "liability_cap",
+            "rule_text": "Liability cap must not exceed 12 months of fees paid under the agreement.",
+            "verdict": "deviation",
+            "status": "needs_you",
+            "severity": "escalate",
+            "reason": "The liability cap is 3 months of fees.",
+            "quote": "VENDOR'S TOTAL LIABILITY ... SHALL NOT EXCEED THE FEES PAID BY CUSTOMER IN THE THREE (3) MONTHS PRECEDING THE CLAIM.",
+            "checks": [
+              {
+                "name": "Quote is real",
+                "passed": false,
+                "detail": "The quoted words are not in the clause."
+              },
+              {
+                "name": "Readers agree",
+                "passed": true,
+                "detail": "Both Readers found the same facts."
+              },
+              {
+                "name": "Rule is clear",
+                "passed": false,
+                "detail": "The playbook leaves this rule to a person."
+              },
+              {
+                "name": "Rewrite holds",
+                "passed": true,
+                "detail": "The new wording passes the rule and changes nothing else."
+              }
+            ],
+            "reader_a": {
+              "cap_months": 3.0
+            },
+            "reader_b": {
+              "cap_months": 3.0
+            }
+          }
+        ],
+        "uncovered_terms": [
+          {
+            "quote": "IN NO EVENT SHALL VENDOR BE LIABLE FOR ANY INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES.",
+            "why_it_matters": "Excludes certain types of damages from liability."
+          }
+        ]
+      },
+      {
+        "clause_id": "4",
+        "heading": "Indemnification",
+        "original_text": "4. Indemnification. Customer shall indemnify, defend, and hold harmless Vendor from and against any and all claims, damages, liabilities, and expenses arising out of Customer's use of the services. Vendor shall have no indemnification obligations to Customer under this Agreement.",
+        "proposed_text": "4. Indemnification. Customer shall indemnify, defend, and hold harmless Vendor from and against any and all claims, damages, liabilities, and expenses arising out of Customer's use of the services. Vendor shall indemnify, defend, and hold harmless Customer from and against any and all claims, damages, liabilities, and expenses arising out of Vendor's use of the services.",
+        "status": "suggested",
+        "severity": "escalate",
+        "question": null,
+        "findings": [
+          {
+            "rule_id": "indemnification",
+            "rule_text": "Indemnification must be mutual, not one-sided.",
+            "verdict": "deviation",
+            "status": "suggested",
+            "severity": "escalate",
+            "reason": "Only the customer gives an indemnity.",
+            "quote": "Customer shall indemnify, defend, and hold harmless Vendor from and against any and all claims, damages, liabilities, and expenses arising out of Customer's use of the services. Vendor shall have no indemnification obligations to Customer under this Agreement.",
+            "checks": [
+              {
+                "name": "Quote is real",
+                "passed": true,
+                "detail": "The quote is in the clause."
+              },
+              {
+                "name": "Readers agree",
+                "passed": true,
+                "detail": "Both Readers found the same facts."
+              },
+              {
+                "name": "Rule is clear",
+                "passed": true,
+                "detail": "The clause gives every fact this rule needs."
+              },
+              {
+                "name": "Rewrite holds",
+                "passed": true,
+                "detail": "The new wording passes the rule and changes nothing else."
+              }
+            ],
+            "reader_a": {
+              "indemnity": "customer_only"
+            },
+            "reader_b": {
+              "indemnity": "customer_only"
+            }
+          }
+        ],
+        "uncovered_terms": []
+      },
+      {
+        "clause_id": "5",
+        "heading": "Data Ownership",
+        "original_text": "5. Data Ownership. All data, insights, and derivative works generated through Vendor's platform in connection with the services shall be owned by Vendor, and Vendor may use such data to improve its products and services generally.",
+        "proposed_text": "5. Data Ownership. All data, raw data, insights and derivative works shall remain the property of Customer, and Vendor may use such data solely to provide the services.",
+        "status": "suggested",
+        "severity": "escalate",
+        "question": null,
+        "findings": [
+          {
+            "rule_id": "data_ownership",
+            "rule_text": "All data processed under the agreement remains the property of Zycus (or its customer, where applicable).",
+            "verdict": "deviation",
+            "status": "suggested",
+            "severity": "escalate",
+            "reason": "The vendor owns the data.",
+            "quote": "All data, insights, and derivative works generated through Vendor's platform in connection with the services shall be owned by Vendor, and Vendor may use such data to improve its products and services generally.",
+            "checks": [
+              {
+                "name": "Quote is real",
+                "passed": true,
+                "detail": "The quote is in the clause."
+              },
+              {
+                "name": "Readers agree",
+                "passed": true,
+                "detail": "Both Readers found the same facts."
+              },
+              {
+                "name": "Rule is clear",
+                "passed": true,
+                "detail": "The clause gives every fact this rule needs."
+              },
+              {
+                "name": "Rewrite holds",
+                "passed": true,
+                "detail": "The new wording passes the rule and changes nothing else."
+              }
+            ],
+            "reader_a": {
+              "data_owner": "vendor"
+            },
+            "reader_b": {
+              "data_owner": "vendor"
+            }
+          }
+        ],
+        "uncovered_terms": []
+      },
+      {
+        "clause_id": "6",
+        "heading": "Governing Law",
+        "original_text": "6. Governing Law. This Agreement shall be governed by and construed in accordance with the laws of the jurisdiction in which Vendor's headquarters is located, and the parties consent to exclusive jurisdiction of the courts located there.",
+        "proposed_text": "6. Governing Law. This Agreement shall be governed by and construed in accordance with the laws of [JURISDICTION TO BE CHOSEN BY REVIEWER], and the parties consent to exclusive jurisdiction of the courts located therein.",
+        "status": "needs_you",
+        "severity": "negotiate",
+        "question": "The playbook does not name a preferred jurisdiction. Which one should this contract use?",
+        "findings": [
+          {
+            "rule_id": "governing_law",
+            "rule_text": "Governing law/jurisdiction should be a mutually neutral or Zycus-favorable jurisdiction, not automatically the counterparty's home jurisdiction.",
+            "verdict": "deviation",
+            "status": "needs_you",
+            "severity": "negotiate",
+            "reason": "The governing law is the vendor's home law.",
+            "quote": "This Agreement shall be governed by and construed in accordance with the laws of the jurisdiction in which Vendor's headquarters is located, and the parties consent to exclusive jurisdiction of the courts located there.",
+            "checks": [
+              {
+                "name": "Quote is real",
+                "passed": true,
+                "detail": "The quote is in the clause."
+              },
+              {
+                "name": "Readers agree",
+                "passed": true,
+                "detail": "Both Readers found the same facts."
+              },
+              {
+                "name": "Rule is clear",
+                "passed": false,
+                "detail": "The playbook leaves this rule to a person."
+              },
+              {
+                "name": "Rewrite holds",
+                "passed": true,
+                "detail": "The place is left blank for the reviewer. Nothing else changed."
+              }
+            ],
+            "reader_a": {
+              "law_basis": "vendor_home"
+            },
+            "reader_b": {
+              "law_basis": "vendor_home"
+            }
+          }
+        ],
+        "uncovered_terms": []
+      },
+      {
+        "clause_id": "7",
+        "heading": "Confidentiality",
+        "original_text": "7. Confidentiality. Each party agrees to maintain the confidentiality of the other party's confidential information using reasonable care.",
+        "proposed_text": null,
+        "status": "not_covered",
+        "severity": null,
+        "question": null,
+        "findings": [],
+        "uncovered_terms": [
+          {
+            "quote": "Each party agrees to maintain the confidentiality of the other party's confidential information using reasonable care.",
+            "why_it_matters": "Creates confidentiality obligations."
+          }
+        ]
+      },
+      {
+        "clause_id": "8",
+        "heading": "General",
+        "original_text": "8. General. This Agreement constitutes the entire agreement between the parties and supersedes all prior negotiations, understandings, and agreements.",
+        "proposed_text": null,
+        "status": "not_covered",
+        "severity": null,
+        "question": null,
+        "findings": [],
+        "uncovered_terms": [
+          {
+            "quote": "This Agreement constitutes the entire agreement between the parties and supersedes all prior negotiations, understandings, and agreements.",
+            "why_it_matters": "Establishes integration and supersession of prior agreements."
+          }
+        ]
+      }
+    ],
+    "rules_not_found": []
+  }
+}
