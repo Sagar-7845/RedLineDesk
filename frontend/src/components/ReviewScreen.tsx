@@ -10,6 +10,7 @@ import { ClauseRow } from './ClauseRow'
 import { FinishBar } from './FinishBar'
 import { Summary } from './Summary'
 import { Tracker } from './Tracker'
+import { VendorReply } from './VendorReply'
 
 const NO_DRAFT = {}
 
@@ -102,7 +103,12 @@ export function ReviewScreen({ first, runAgain }: { first: Review; runAgain: Rea
   return (
     <>
       <main className="mx-auto max-w-[1360px] px-4 py-6 wide:px-6">
-        {review.finished_at && <Summary ref={summary} review={review} />}
+        {review.finished_at && (
+          <>
+            <Summary ref={summary} review={review} />
+            <VendorReply review={review} />
+          </>
+        )}
         <ResultLine review={review} filter={filter} onFilter={pickFilter} />
         {review.cached && (
           <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-ink-soft">

@@ -4,6 +4,7 @@ import { diffWords } from '../src/lib/diff.ts'
 import { changeDraft, clearDrafts, loadDrafts } from '../src/lib/drafts.ts'
 import { countChars, fileProblem, MAX_BYTES } from '../src/lib/file.ts'
 import { findQuote, markParts, replaceQuote } from '../src/lib/quote.ts'
+import { vendorChanges, vendorReply } from '../src/lib/reply.ts'
 import { withClosed, withOpened } from '../src/lib/tabs.ts'
 import {
   allSteps, clauseState, currentText, nextOpenClause, headingLength, isDecidable, passesButHides, PLACE_BLANK, proposedWith, readersDisagree, tabStatus, tally,
@@ -172,4 +173,24 @@ test('tab status in words', () => {
   const at = (r: object) => tabStatus({ status: 'done', clauses: [base, { ...base, decision: {} }], finished_at: null, ...r } as never)
   assert.deepEqual([at({}), at({ status: 'running' }), at({ status: 'queued' }), at({ status: 'failed' }), at({ finished_at: 'x' })],
     ['1 pending', 'Running', 'Waiting', 'Failed', 'Finished'])
+})
+
+test('the vendor reply holds accepted and edited changes, and nothing internal', () => {
+  const clause = (clause_id: string, action: string | null, final_text: string | null, more = {}) => ({
+    clause_id, heading: `H${clause_id}`, original_text: `old ${clause_id}`, proposed_text: `new ${clause_id}`,
+    status: 'suggested', severity: 'escalate', question: 'INTERNAL question', uncovered_terms: [],
+    findings: [{ rule_id: 'payment_terms', verdict: 'deviation', reason: 'INTERNAL reason', severity: 'escalate' }],
+    decision: action && { action, final_text, answer: 'INTERNAL note' }, ...more,
+  })
+  const review = { clauses: [
+    clause('1', 'accept', 'new 1'), clause('2', 'edit', 'mine 2', { findings: [], traps: [{ kind: 'weak_promise', harm: 'INTERNAL harm' }] }),
+    clause('3', 'reject', 'old 3'), clause('4', 'escalate', 'old 4'), clause('5', null, null),
+    clause('6', 'accept', 'old  6', { proposed_text: null }),
+  ] } as never
+  const changes = vendorChanges(review)
+  assert.deepEqual(changes.map((c) => c.after), ['new 1', 'mine 2'])
+  const text = vendorReply(changes)
+  assert.match(text, /propose 2 changes/)
+  assert.match(text, /old 1[^]*new 1[^]*normal payment cycle[^]*mine 2[^]*what each party commits to/)
+  assert.doesNotMatch(text, /INTERNAL|escalat|negotiate|playbook|old [3-6]/i)
 })

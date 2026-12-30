@@ -59,6 +59,9 @@ A compact list above the contract. Each clause has one state in words: To review
 - Half-typed answers, edits and notes are kept in this browser until they are saved, cancelled or the review is finished. That clause shows "In progress".
 - "Escalate" asks for a short note. It counts as decided, keeps the original wording, and has its own group in the summary.
 
+## Reply to vendor
+Shown after finishing. An editable message built in code from accepted and edited changes only: clause, current wording, proposed wording and one polite line of reason. It never includes internal notes, severity, answers, escalated, rejected, undecided or unchanged clauses. "Copy" copies it. The text says that nothing is sent automatically.
+
 ## Hidden meaning
 - In the contract, the exact quote has a dotted ink underline and a small number. Selecting it opens its explanation in the note.
 - In the note, under "Hidden meaning": the exact words, "What it looks like" beside "What it really means", "Harm it could do" (the largest text in the note), "Example", "Who benefits", and "Safer wording (a suggestion)".

@@ -1,4 +1,4 @@
-import type { ClauseDraft } from './drafts'
+import type { ClauseDraft } from './drafts.ts'
 import type { ClauseResult, Facts, FactValue, Finding, Review, Step, Trap, TrapKind } from '../types'
 
 export const PLACE_BLANK = '[JURISDICTION TO BE CHOSEN BY REVIEWER]'
