@@ -37,6 +37,8 @@ A large text box on the sheet, three sample contracts as plain buttons, a file p
 ## While it runs
 Show the nine pipeline steps by name ("Meaning reader" comes after "Check playbook") with a live state and time, next to the contract, which is already readable. Use skeleton notes at fixed heights so nothing jumps. Never use a full-page spinner.
 
+A round magnifying glass with a thin ink rim and a handle glides over the contract and shows the real text about 1.5 times larger. It follows the mouse while the mouse is over the contract, and stops when the review ends. It is decoration: it uses transform only, is hidden from screen readers, and stays still for reduced motion. A caption above the contract names the step that is really running. Nothing hints at a problem before the result arrives.
+
 ## A margin note
 1. Status in words: "Suggested change", "Needs you", "Follows the playbook" or "No rule covers this"
 2. Severity in words: "Negotiate" or "Escalate"
@@ -64,7 +66,7 @@ A compact list above the contract. Each clause has one state in words: To review
 - The top line counts them as a filter. With none: "No hidden meanings were found. Still read the contract yourself."
 
 ## Motion
-Only two moments: a step completing, and a redline appearing (200ms fade). Respect prefers-reduced-motion.
+Only three things move: a step completing, a redline appearing (200ms fade), and the magnifying glass while a review runs. Respect prefers-reduced-motion.
 
 ## States to build
 Empty, running, done, saved result, failed (say what happened, with "Try again"), offline, file rejected, and no deviations found.

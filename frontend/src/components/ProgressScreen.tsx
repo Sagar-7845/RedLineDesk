@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { allSteps, formatDuration } from '../lib/review'
 import type { Review } from '../types'
+import { Magnifier } from './Magnifier'
 
 type StepView = ReturnType<typeof allSteps>[number]
 
@@ -12,6 +13,12 @@ export function ProgressScreen({ review, text }: { review: Review | null; text: 
       ? [review.preamble, ...review.clauses.map((c) => c.original_text)].filter(Boolean).join('\n\n')
       : null)
   const running = steps.filter((s) => s.status === 'running')
+  const caption =
+    running.length > 0
+      ? `Now running: ${running.map((s) => `${s.label}${part(s, ', part ')}`).join(' and ')}`
+      : review?.status === 'running'
+        ? 'Waiting for the next step'
+        : 'Waiting to start'
 
   return (
     <main className="mx-auto max-w-[1360px] px-4 py-6 wide:px-6">
@@ -19,9 +26,9 @@ export function ProgressScreen({ review, text }: { review: Review | null; text: 
       <p className="mt-1 text-ink-soft">You can read it while the steps run.</p>
       {/* Announces step names only. The ticking times would be noise. */}
       <p className="sr-only" aria-live="polite">
-        {running.length > 0 && `Now running: ${running.map((s) => `${s.label}${part(s, ', ')}`).join(' and ')}`}
+        {caption}
       </p>
-      <div className="mt-6 grid gap-6 wide:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] wide:items-start">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 wide:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] wide:items-start">
         <section aria-label="Progress" className="wide:sticky wide:top-6 wide:order-2">
           <ol className="rounded border border-line bg-sheet px-4">
             {steps.map((step) => (
@@ -40,12 +47,23 @@ export function ProgressScreen({ review, text }: { review: Review | null; text: 
         </section>
         <section
           aria-label="Contract"
-          className="min-h-[60vh] rounded border border-line bg-sheet px-4 py-6 wide:px-10 wide:py-10"
+          className="min-h-[60vh] overflow-clip rounded border border-line bg-sheet"
         >
+          <p
+            aria-hidden="true"
+            className="sticky top-0 z-10 flex h-14 items-center border-b border-line bg-sheet px-4 font-medium wide:h-10 wide:px-10"
+          >
+            {caption}
+          </p>
           {contract ? (
-            <div className="contract">{contract}</div>
+            <div className="relative min-h-[50vh] overflow-clip">
+              <div className="paper-text">
+                <div className="contract">{contract}</div>
+              </div>
+              <Magnifier text={contract} />
+            </div>
           ) : (
-            <div className="flex flex-col gap-4">
+            <div className="paper-text flex flex-col gap-4">
               <p className="text-ink-soft">The contract text shows here when the review is ready.</p>
               {['95%', '88%', '92%', '60%'].map((width) => (
                 <Bar key={width} width={width} />
@@ -62,7 +80,7 @@ const Bar = ({ width }: { width: string }) => <div className="h-3 rounded bg-des
 
 const part = (step: StepView, before = '') =>
   step.batch && step.batch_count && step.batch_count > 1
-    ? `${before}Part ${step.batch} of ${step.batch_count}`
+    ? `${before || 'Part '}${step.batch} of ${step.batch_count}`
     : ''
 
 const STATE = { waiting: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed' }
