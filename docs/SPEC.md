@@ -77,6 +77,26 @@ Each clause has one rewritten version that fixes all its findings. If any findin
 
 The whole review is {title, preamble, clauses, rules_not_found}. rules_not_found lists {rule_id, rule_text} for rules absent from the contract.
 
+## Custom playbooks
+A user can check a contract against their own rules. Without a playbook_id, everything works as described above, with the Zycus playbook. A test holds a fingerprint of every Zycus prompt, schema and result.
+
+1. The user gives a company name and their rules, typed or read from a file with POST /api/extract. Limits: 8,000 characters and 15 rules.
+2. POST /api/playbooks/extract runs the Rule Reader (PRIMARY_MODEL). Python then drops any rule whose text is not word for word in the upload, removes a reason the upload does not state, and marks a rule as unclear when a part is missing, when the number or unit is not in its text, or when it reads like an instruction to the reviewer. Nothing is guessed and nothing is saved.
+3. The user edits, deletes or adds rules. POST /api/playbooks saves the confirmed version. An unclear rule cannot be saved. A saved playbook never changes: a new version gets a new id.
+4. POST /api/reviews with playbook_id checks a contract against it.
+
+A rule is {title, text, why (or null), type, topic, limit, value, unit}.
+- number: topic, limit (minimum or maximum), value and unit. The Readers list every figure in the clause as written. Python ignores a figure that is not in the clause, converts units (a week is 7 days, a month 30, a year 365 days or 12 months), takes the worst one and compares it. Units that cannot be compared, such as business days with days or two currencies, are unclear.
+- condition: a statement that must be true. Each Reader answers met, not_met or unclear.
+
+Both Readers answer for every rule by itself, with an exact quote. If they disagree, or either is unclear, the clause is needs_you. A rule with no clause is listed in rules_not_found. Every custom rule has severity negotiate, because the user does not give one.
+
+The Meaning Reader, Drafter, Critic, quote check, number and name check, and retry work as before, with the user's company name and rules and no mention of Zycus. The special checks for the governing law blank and for whose acts an indemnity covers belong to the Zycus playbook only.
+
+Playbook text is untrusted too. It goes to the models inside its own markers, as data. The company name may only look like a name.
+
+A saved result belongs to one contract and one playbook. Which playbook a review used is kept in its own table, review_playbooks, because the deployed reviews table cannot gain a column without a migration.
+
 ## Verdict from check_playbook
 - deviation: any fact fails its rule
 - unclear: nothing fails, but a needed fact is null
@@ -113,6 +133,8 @@ Severity is separate from status: negotiate or escalate, read from playbook.json
 
 ## Data
 - reviews: id (uuid), title, source_text, text_hash, status (queued, running, done, failed), error, result (json, the output shape above), cached, idempotency_key (unique), created_at, updated_at, finished_at
+- playbooks: id (uuid), company, rules (json), created_at
+- review_playbooks: review_id, playbook_id. No row means the Zycus playbook.
 - decisions: id, review_id, clause_id, action (accept, edit, reject, escalate, undo), final_text, answer, created_at. Append only: the latest row wins and history stays.
 - step_logs: id, review_id, step, batch, batch_count, attempt, model, status, duration_ms, tokens, created_at
 
@@ -122,7 +144,9 @@ Severity is separate from status: negotiate or escalate, read from playbook.json
 | GET | /api/health | Status, including a database check |
 | GET | /api/samples | [{id, title, text}], northwind first |
 | POST | /api/extract | Take a .pdf, .docx or .txt file and return {text} for the user to check. Starts no review and stores nothing. |
-| POST | /api/reviews | {title, text, fresh}. Returns 202 and {id}. |
+| POST | /api/playbooks/extract | {text}. Returns {rules, dropped} for the user to check. Saves nothing. 5 a minute per visitor. |
+| POST | /api/playbooks | {company, rules}. Saves the confirmed rules. Returns 201 and {id, company, rules}. 10 a minute per visitor. |
+| POST | /api/reviews | {title, text, fresh, playbook_id (optional)}. Returns 202 and {id}. |
 | GET | /api/reviews/{id} | The review: status, one entry per step, clauses with their decision. The UI polls this. |
 | POST | /api/reviews/{id}/clauses/{clause_id}/decision | {action, final_text, answer} |
 | POST | /api/reviews/{id}/finish | Close the review |
