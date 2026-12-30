@@ -1,11 +1,15 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '../api'
+import { changeDraft, clearDrafts, loadDrafts } from '../lib/drafts'
 import { messageOf } from '../lib/errors'
 import { matches, needsAction, ruleName, trapsOf, type Filter } from '../lib/review'
 import type { DecisionRequest, Review } from '../types'
 import { ClauseRow } from './ClauseRow'
 import { FinishBar } from './FinishBar'
 import { Summary } from './Summary'
+import { Tracker } from './Tracker'
+
+const NO_DRAFT = {}
 
 export const clauseDomId = (clauseId: string) => `clause-${clauseId}`
 
@@ -21,6 +25,7 @@ export function ReviewScreen({ first, runAgain }: { first: Review; runAgain: Rea
   const [selected, setSelected] = useState<string | null>(null)
   const [filter, setFilter] = useState<Filter | null>(null)
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set())
+  const [drafts, setDrafts] = useState(() => loadDrafts(first.id))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const summary = useRef<HTMLHeadingElement>(null)
   const justFinished = useRef(false)
@@ -45,6 +50,10 @@ export function ReviewScreen({ first, runAgain }: { first: Review; runAgain: Rea
     setSaving((s) => new Set(s).add(clauseId))
     try {
       await api.decide(review.id, clauseId, request)
+      // The draft goes only once the choice is saved. Undoing an accepted answer brings the answer back.
+      const answer = action === 'undo' && before?.action !== 'escalate' ? before?.answer : null
+      changeDraft(review.id, clauseId, null)
+      setDrafts(answer ? changeDraft(review.id, clauseId, { answer }) : loadDrafts(review.id))
     } catch (e) {
       show(before)
       setErrors((all) => ({
@@ -63,6 +72,8 @@ export function ReviewScreen({ first, runAgain }: { first: Review; runAgain: Rea
   async function finish() {
     await api.finish(review.id)
     justFinished.current = true
+    clearDrafts(review.id)
+    setDrafts({})
     setFilter(null)
     setReview((r) => ({ ...r, finished_at: new Date().toISOString() }))
   }
@@ -77,6 +88,11 @@ export function ReviewScreen({ first, runAgain }: { first: Review; runAgain: Rea
     )
   }
 
+  function openClause(clauseId: string) {
+    setSelected(clauseId)
+    goToClause(clauseId)
+  }
+
   const notFound = review.rules_not_found ?? []
 
   return (
@@ -89,6 +105,14 @@ export function ReviewScreen({ first, runAgain }: { first: Review; runAgain: Rea
             This is a saved result from an earlier review of the same text. {runAgain}
           </p>
         )}
+
+        <Tracker
+          clauses={review.clauses}
+          drafts={drafts}
+          selected={selected}
+          finished={review.finished_at !== null}
+          onOpen={openClause}
+        />
 
         <div className="mt-6">
           {review.preamble && (
@@ -109,6 +133,8 @@ export function ReviewScreen({ first, runAgain }: { first: Review; runAgain: Rea
               locked={review.finished_at !== null}
               saving={saving.has(clause.clause_id)}
               error={errors[clause.clause_id]}
+              draft={drafts[clause.clause_id] ?? NO_DRAFT}
+              onDraft={(patch) => setDrafts(changeDraft(review.id, clause.clause_id, patch))}
               onSelect={() => setSelected(clause.clause_id)}
               onShowNote={() => setFilter((f) => (matches(clause, f) ? f : null))}
               onDecide={(request) => decide(clause.clause_id, request)}
@@ -131,7 +157,16 @@ export function ReviewScreen({ first, runAgain }: { first: Review; runAgain: Rea
           </section>
         )}
       </main>
-      {!review.finished_at && <FinishBar review={review} saving={saving.size > 0} onFinish={finish} />}
+      {!review.finished_at && (
+        <FinishBar
+          review={review}
+          drafts={drafts}
+          selected={selected}
+          saving={saving.size > 0}
+          onOpen={openClause}
+          onFinish={finish}
+        />
+      )}
     </>
   )
 }

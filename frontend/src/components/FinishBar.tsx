@@ -1,11 +1,19 @@
 import { useRef, useState } from 'react'
 import { messageOf } from '../lib/errors'
-import { isDecidable, plural } from '../lib/review'
+import type { Drafts } from '../lib/drafts'
+import { isDecidable, nextOpenClause, plural } from '../lib/review'
 import type { Review } from '../types'
-import { goToClause } from './ReviewScreen'
 
-export function FinishBar(props: { review: Review; saving: boolean; onFinish: () => Promise<void> }) {
-  const { review, saving, onFinish } = props
+interface Props {
+  review: Review
+  drafts: Drafts
+  selected: string | null
+  saving: boolean
+  onOpen: (clauseId: string) => void
+  onFinish: () => Promise<void>
+}
+
+export function FinishBar({ review, drafts, selected, saving, onOpen, onFinish }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -13,6 +21,8 @@ export function FinishBar(props: { review: Review; saving: boolean; onFinish: ()
   const open = review.clauses.filter((c) => !c.decision)
   const waiting = open.filter((c) => c.status === 'needs_you')
   const undecided = open.filter((c) => isDecidable(c) && c.status !== 'needs_you')
+
+  const next = nextOpenClause(review.clauses, selected)
 
   async function finish() {
     setBusy(true)
@@ -31,17 +41,15 @@ export function FinishBar(props: { review: Review; saving: boolean; onFinish: ()
       <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 wide:px-6">
         <div>
           <p id="finish-state" role="status">
-            {waiting.length > 0 ? (
-              <>
-                {plural(waiting.length, 'clause still needs', 'clauses still need')} your decision.{' '}
-                <button type="button" className="link" onClick={() => goToClause(waiting[0].clause_id)}>
-                  Go to the {waiting.length === 1 ? 'clause' : 'next one'}
-                </button>
-              </>
-            ) : undecided.length > 0 ? (
-              `${plural(undecided.length, 'clause has', 'clauses have')} no decision yet.`
-            ) : (
-              'Nothing is waiting for a decision.'
+            {waiting.length > 0
+              ? `${plural(waiting.length, 'clause still needs', 'clauses still need')} your decision. `
+              : undecided.length > 0
+                ? `${plural(undecided.length, 'clause has', 'clauses have')} no decision yet. `
+                : 'Nothing is waiting for a decision.'}
+            {next && (
+              <button type="button" className="link" onClick={() => onOpen(next.clause_id)}>
+                Next open clause
+              </button>
             )}
           </p>
           {error && (
@@ -69,7 +77,10 @@ export function FinishBar(props: { review: Review; saving: boolean; onFinish: ()
         <h2 id="finish-title" className="text-17 font-semibold">
           {plural(undecided.length, 'clause has', 'clauses have')} no decision
         </h2>
-        <p className="mt-2">If you finish now, these stay undecided. They are not counted as accepted.</p>
+        <p className="mt-2">
+          If you finish now, these stay undecided. They are not counted as accepted.
+          {undecided.some((c) => drafts[c.clause_id]) && ' Anything half-typed in them is dropped.'}
+        </p>
         <ul className="mt-3 flex flex-col items-start gap-1">
           {undecided.map((clause) => (
             <li key={clause.clause_id}>
@@ -78,7 +89,7 @@ export function FinishBar(props: { review: Review; saving: boolean; onFinish: ()
                 className="link py-1 text-left"
                 onClick={() => {
                   dialog.current?.close()
-                  goToClause(clause.clause_id)
+                  onOpen(clause.clause_id)
                 }}
               >
                 {clause.heading || `Clause ${clause.clause_id}`}

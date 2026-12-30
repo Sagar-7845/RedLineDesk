@@ -5,7 +5,7 @@ export type StepStatus = 'waiting' | 'running' | 'done' | 'failed'
 export type ClauseStatus = 'suggested' | 'needs_you' | 'compliant' | 'not_covered'
 export type Severity = 'negotiate' | 'escalate'
 export type Verdict = 'pass' | 'deviation' | 'unclear'
-export type DecisionAction = 'accept' | 'edit' | 'reject'
+export type DecisionAction = 'accept' | 'edit' | 'reject' | 'escalate'
 
 export interface Step {
   name: string

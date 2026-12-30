@@ -1,12 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import type { ClauseDraft } from '../lib/drafts'
 import { asksForPlace, needsAction, PLACE_BLANK, proposedWith } from '../lib/review'
 import type { ClauseResult, DecisionRequest } from '../types'
-
-/** What the person has typed but not saved. A missing "edit" means the box is closed. */
-export interface ClauseDraft {
-  answer?: string
-  edit?: string
-}
 
 /** Part of the edit box to select, so the changed words are easy to find. */
 export interface EditFocus {
@@ -33,16 +28,19 @@ export function Actions(props: Props) {
   const undo = useRef<HTMLButtonElement>(null)
   const edit = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
-  const focusNext = useRef<'undo' | 'edit' | 'box' | null>(null)
+  const note = useRef<HTMLTextAreaElement>(null)
+  const focusNext = useRef<'undo' | 'edit' | 'box' | 'note' | null>(null)
   const editing = draft.edit !== undefined
+  const escalating = !editing && draft.escalate !== undefined
 
   // The pressed button disappears after a choice, so move the focus to what replaced it.
   useEffect(() => {
     if (focusNext.current === 'undo') undo.current?.focus()
     if (focusNext.current === 'edit') edit.current?.focus()
     if (focusNext.current === 'box') box.current?.focus()
+    if (focusNext.current === 'note') note.current?.focus()
     focusNext.current = null
-  }, [decision, editing])
+  }, [decision, editing, escalating])
   useEffect(() => {
     if (!editFocus || !box.current) return
     box.current.focus()
@@ -74,7 +72,11 @@ export function Actions(props: Props) {
       box.current?.focus()
       return
     }
-    onDraft({ edit: undefined })
+    if (asks && !answered) {
+      setEditError('Answer the question above before you save.')
+      document.getElementById(`${id}-answer`)?.focus()
+      return
+    }
     send({ action: 'edit', final_text: text, answer: saidAnswer })
   }
 
@@ -89,6 +91,7 @@ export function Actions(props: Props) {
       accept: keeps ? 'Kept as written.' : 'Accepted. The new wording is in the contract.',
       edit: 'Edited. Your wording is in the contract.',
       reject: 'Rejected. The original wording stays.',
+      escalate: 'Escalated. The original wording stays.',
     }
     return (
       <div className="flex flex-col gap-2 border-t border-line pt-3">
@@ -112,16 +115,45 @@ export function Actions(props: Props) {
         </div>
         {decision?.answer && (
           <p className="wrap-anywhere text-ink-soft">
-            {keeps && !asks ? 'Your reason' : 'Your answer'}: {decision.answer}
+            {decision.action === 'escalate' ? 'Your note' : keeps && !asks ? 'Your reason' : 'Your answer'}:{' '}
+            {decision.answer}
           </p>
         )}
       </div>
     )
   }
 
+  const input = (label: string, placeholder: string) => (
+    <>
+      <label htmlFor={`${id}-answer`} className="font-medium">
+        {label}
+      </label>
+      <input
+        id={`${id}-answer`}
+        className="field"
+        autoComplete="off"
+        maxLength={200}
+        value={answer}
+        aria-describedby={answered || editing ? undefined : `${id}-hint`}
+        placeholder={placeholder}
+        onChange={(e) => onDraft({ answer: e.target.value })}
+      />
+    </>
+  )
+
+  const question = asks && (
+    <div className="notice flex flex-col gap-2">
+      {input(
+        clause.question || 'Read this clause and say what you decided.',
+        place ? 'Type the place' : 'Type a short answer',
+      )}
+    </div>
+  )
+
   if (editing) {
     return (
       <div className="flex flex-col gap-3 border-t border-line pt-3">
+        {question}
         <label htmlFor={`${id}-edit`} className="font-medium">
           Your wording
         </label>
@@ -162,39 +194,57 @@ export function Actions(props: Props) {
     )
   }
 
-  const input = (label: string, placeholder: string) => (
-    <>
-      <label htmlFor={`${id}-answer`} className="font-medium">
-        {label}
-      </label>
-      <input
-        id={`${id}-answer`}
-        className="field"
-        autoComplete="off"
-        maxLength={200}
-        value={answer}
-        aria-describedby={answered ? undefined : `${id}-hint`}
-        placeholder={placeholder}
-        onChange={(e) => onDraft({ answer: e.target.value })}
-      />
-    </>
-  )
+  if (escalating) {
+    const ready = draft.escalate!.trim() !== ''
+    return (
+      <div className="flex flex-col gap-3 border-t border-line pt-3">
+        <label htmlFor={`${id}-escalate`} className="font-medium">
+          What should the next person look at?
+        </label>
+        <textarea
+          ref={note}
+          id={`${id}-escalate`}
+          className="field h-24 resize-y"
+          maxLength={500}
+          placeholder="Type a short note"
+          value={draft.escalate}
+          aria-describedby={`${id}-escalate-hint`}
+          onChange={(e) => onDraft({ escalate: e.target.value })}
+        />
+        <p id={`${id}-escalate-hint`} className="text-13 text-ink-soft">
+          The note is saved with this review. The original wording stays.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-main"
+            disabled={saving || !ready}
+            onClick={() => send({ action: 'escalate', final_text: null, answer: draft.escalate!.trim() })}
+          >
+            Save and escalate
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              focusNext.current = 'edit'
+              onDraft({ escalate: undefined })
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-3">
-      {asks ? (
-        <div className="notice flex flex-col gap-2">
-          {input(
-            clause.question || 'Read this clause and say what you decided.',
-            place ? 'Type the place' : 'Type a short answer',
-          )}
+      {question}
+      {keeps && !asks && (
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          {input('To keep it as written, say why', 'Type a short reason')}
         </div>
-      ) : (
-        keeps && (
-          <div className="flex flex-col gap-2 border-t border-line pt-3">
-            {input('To keep it as written, say why', 'Type a short reason')}
-          </div>
-        )
       )}
       {asks && (
         <p className="text-ink-soft">
@@ -235,6 +285,16 @@ export function Actions(props: Props) {
             Reject
           </button>
         )}
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            focusNext.current = 'note'
+            onDraft({ escalate: '' })
+          }}
+        >
+          Escalate
+        </button>
       </div>
       {!answered && (
         <p id={`${id}-hint`} className="text-13 text-ink-soft">

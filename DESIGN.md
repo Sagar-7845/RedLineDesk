@@ -42,12 +42,18 @@ Show the nine pipeline steps by name ("Meaning reader" comes after "Check playbo
 2. Severity in words: "Negotiate" or "Escalate"
 3. One sentence: what the clause says against what the playbook asks
 4. If it needs you: the exact question, in the ask colour
-5. Buttons: Accept, Edit, Reject. After a choice, show the result and Undo.
+5. Buttons: Accept, Edit, Reject, Escalate. After a choice, show the result and Undo.
 6. "Why?" opens the four checks, each passed or failed with its reason, the playbook rule, and what each Reader found
 
 Order notes by clause. Needs-you notes are open by default. Compliant notes are one line.
 
 Accept, Edit and Reject show only where there is something to decide. With no suggested rewrite, "Keep as written" replaces Accept and needs a short reason.
+
+## Clause tracker
+A compact list above the contract. Each clause has one state in words: To review, In progress, Decided, Escalated or No action needed. The counts filter the list. One click jumps to the clause, and "Next open clause" goes to the next one without a decision.
+
+- Half-typed answers, edits and notes are kept in this browser until they are saved, cancelled or the review is finished. That clause shows "In progress".
+- "Escalate" asks for a short note. It counts as decided, keeps the original wording, and has its own group in the summary.
 
 ## Hidden meaning
 - In the contract, the exact quote has a dotted ink underline and a small number. Selecting it opens its explanation in the note.

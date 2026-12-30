@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
+import type { ClauseDraft } from '../lib/drafts'
 import { findQuote, replaceQuote } from '../lib/quote'
 import {
   currentText, headingLength, isDecidable, needsAction, passesButHides, proposedWith, trapsOf,
 } from '../lib/review'
 import type { ClauseResult, DecisionRequest, Trap } from '../types'
-import { Actions, type ClauseDraft, type EditFocus } from './Actions'
+import { Actions, type EditFocus } from './Actions'
 import { FindingNote } from './FindingNote'
 import { Redline } from './Redline'
 import { clauseDomId, Row } from './ReviewScreen'
@@ -18,6 +19,8 @@ interface Props {
   locked: boolean
   saving: boolean
   error?: string
+  draft: ClauseDraft
+  onDraft: (patch: ClauseDraft) => void
   onSelect: () => void
   /** Clears a filter that hides this note. */
   onShowNote: () => void
@@ -25,8 +28,7 @@ interface Props {
 }
 
 export function ClauseRow(props: Props) {
-  const { clause, edge, selected, hideNote, onSelect, onShowNote } = props
-  const [draft, setDraft] = useState<ClauseDraft>({ answer: clause.decision?.answer ?? undefined })
+  const { clause, edge, selected, hideNote, draft, onSelect, onShowNote } = props
   const [openTraps, setOpenTraps] = useState<ReadonlySet<number>>(new Set([0]))
   const answer = draft.answer ?? ''
 
@@ -82,8 +84,6 @@ export function ClauseRow(props: Props) {
         <div className={hideNote ? 'hidden' : undefined}>
           <Note
             {...props}
-            draft={draft}
-            onDraft={(patch) => setDraft((d) => ({ ...d, ...patch }))}
             openTraps={openTraps}
             onToggleTrap={(index) =>
               setOpenTraps((open) => {
@@ -108,8 +108,6 @@ const STATUS = {
 const SEVERITY = { negotiate: 'Negotiate', escalate: 'Escalate' }
 
 interface NoteProps extends Props {
-  draft: ClauseDraft
-  onDraft: (patch: ClauseDraft) => void
   openTraps: ReadonlySet<number>
   onToggleTrap: (index: number) => void
 }

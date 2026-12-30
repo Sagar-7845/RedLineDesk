@@ -1,3 +1,4 @@
+import type { ClauseDraft } from './drafts'
 import type { ClauseResult, Facts, FactValue, Finding, Review, Step, Trap, TrapKind } from '../types'
 
 export const PLACE_BLANK = '[JURISDICTION TO BE CHOSEN BY REVIEWER]'
@@ -53,7 +54,7 @@ export function proposedWith(clause: ClauseResult, answer: string): string | nul
 
 /** The wording the contract shows now: the draft, the chosen text, or the original after a rejection. */
 export function currentText(clause: ClauseResult, answer: string): string {
-  if (clause.decision?.action === 'reject') return clause.original_text
+  if (clause.decision?.action === 'reject' || clause.decision?.action === 'escalate') return clause.original_text
   return clause.decision?.final_text ?? proposedWith(clause, answer) ?? clause.original_text
 }
 
@@ -120,10 +121,32 @@ export function factValue(value: FactValue | undefined): string {
   return FACT_VALUES[String(value)] ?? String(value)
 }
 
+export const CLAUSE_STATES = {
+  to_review: 'To review',
+  in_progress: 'In progress',
+  decided: 'Decided',
+  escalated: 'Escalated',
+  no_action: 'No action needed',
+}
+export type ClauseState = keyof typeof CLAUSE_STATES
+
+export function clauseState(clause: ClauseResult, draft: ClauseDraft | undefined): ClauseState {
+  if (clause.decision) return clause.decision.action === 'escalate' ? 'escalated' : 'decided'
+  if (!isDecidable(clause)) return 'no_action'
+  return draft ? 'in_progress' : 'to_review'
+}
+
+/** The next clause without a decision after the given one, starting again from the top. */
+export function nextOpenClause(clauses: ClauseResult[], afterId: string | null): ClauseResult | null {
+  const from = clauses.findIndex((c) => c.clause_id === afterId) + 1
+  return [...clauses.slice(from), ...clauses.slice(0, from)].find((c) => isDecidable(c) && !c.decision) ?? null
+}
+
 export interface Tally {
   accepted: ClauseResult[]
   edited: ClauseResult[]
   rejected: ClauseResult[]
+  escalated: ClauseResult[]
   undecided: ClauseResult[]
 }
 
@@ -134,6 +157,7 @@ export function tally(review: Review): Tally {
     accepted: by('accept'),
     edited: by('edit'),
     rejected: by('reject'),
+    escalated: by('escalate'),
     undecided: by(undefined),
   }
 }

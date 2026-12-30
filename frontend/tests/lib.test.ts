@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { diffWords } from '../src/lib/diff.ts'
+import { changeDraft, clearDrafts, loadDrafts } from '../src/lib/drafts.ts'
 import { countChars, fileProblem, MAX_BYTES } from '../src/lib/file.ts'
 import { findQuote, markParts, replaceQuote } from '../src/lib/quote.ts'
 import {
-  allSteps, currentText, headingLength, isDecidable, passesButHides, PLACE_BLANK, proposedWith, readersDisagree, tally,
+  allSteps, clauseState, currentText, nextOpenClause, headingLength, isDecidable, passesButHides, PLACE_BLANK, proposedWith, readersDisagree, tally,
 } from '../src/lib/review.ts'
 
 const show = (a: string, b: string) =>
@@ -51,9 +52,10 @@ test('the place replaces every blank, and $ is taken literally', () => {
   assert.equal(proposedWith(base, '  '), base.proposed_text)
 })
 test('a rejected clause shows the original, an edited one the edit', () => {
-  const decided = (action: 'edit' | 'reject', final_text: string | null) =>
+  const decided = (action: 'edit' | 'reject' | 'escalate', final_text: string | null) =>
     currentText({ ...base, decision: { action, final_text, answer: null } }, 'x')
   assert.equal(decided('reject', null), base.original_text)
+  assert.equal(decided('escalate', null), base.original_text)
   assert.equal(decided('edit', 'mine'), 'mine')
 })
 test('undecided clauses are never counted as accepted', () => {
@@ -123,4 +125,35 @@ test('a clause that passes but hides something can be decided, and a missing tra
   assert.equal(isDecidable(passed), true)
   assert.equal(passesButHides(passed), true)
   assert.equal(isDecidable({ ...base, status: 'compliant' }), false)
+})
+
+test('each clause has one state, and a half-typed draft means in progress', () => {
+  const decided = (action: string) => ({ ...base, decision: { action, final_text: null, answer: null } }) as never
+  assert.equal(clauseState(base, undefined), 'to_review')
+  assert.equal(clauseState(base, { edit: '' }), 'in_progress')
+  assert.equal(clauseState(decided('reject'), { answer: 'x' }), 'decided')
+  assert.equal(clauseState(decided('escalate'), undefined), 'escalated')
+  assert.equal(clauseState({ ...base, status: 'not_covered' }, undefined), 'no_action')
+})
+test('next open clause goes forward, then wraps, then ends', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map((clause_id) => ({ ...base, clause_id }))
+  const done = { ...b, decision: { action: 'accept' as const, final_text: 'x', answer: null } }
+  assert.equal(nextOpenClause([a, done, c], 'a')?.clause_id, 'c')
+  assert.equal(nextOpenClause([a, done, c], 'c')?.clause_id, 'a')
+  assert.equal(nextOpenClause([done], null), null)
+})
+test('drafts are kept per clause, and empty ones are removed', () => {
+  const store = new Map<string, string>()
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k),
+  } })
+  changeDraft('r', '1', { answer: 'yes' })
+  changeDraft('r', '2', { edit: '' })
+  assert.deepEqual(loadDrafts('r'), { 1: { answer: 'yes' }, 2: { edit: '' } })
+  changeDraft('r', '1', { answer: '' })
+  assert.deepEqual(changeDraft('r', '2', { edit: undefined }), {})
+  assert.equal(store.size, 0)
+  changeDraft('r', '1', { answer: 'x' })
+  clearDrafts('r')
+  assert.equal(store.size, 0)
 })

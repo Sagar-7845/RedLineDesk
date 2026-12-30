@@ -4,12 +4,13 @@ import type { ClauseResult, Review } from '../types'
 import { goToClause } from './ReviewScreen'
 
 export function Summary({ review, ref }: { review: Review; ref: Ref<HTMLHeadingElement> }) {
-  const { accepted, edited, rejected, undecided } = tally(review)
+  const { accepted, edited, rejected, escalated, undecided } = tally(review)
   const unchecked = review.clauses.filter(isUnchecked).length
   const groups: [string, ClauseResult[]][] = [
     ['accepted', accepted],
     ['edited', edited],
     ['rejected', rejected],
+    ['escalated', escalated],
     ['undecided', undecided],
   ]
 
@@ -18,7 +19,7 @@ export function Summary({ review, ref }: { review: Review; ref: Ref<HTMLHeadingE
       <h2 ref={ref} tabIndex={-1} className="text-22 font-semibold outline-none">
         Review finished
       </h2>
-      <dl className="mt-4 grid gap-4 wide:grid-cols-4 wide:gap-6">
+      <dl className="mt-4 grid gap-4 wide:grid-cols-5 wide:gap-6">
         {groups.map(([word, clauses]) => (
           <div key={word}>
             <dt className="text-17 font-semibold">
