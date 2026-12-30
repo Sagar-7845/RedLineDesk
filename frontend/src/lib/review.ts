@@ -1,17 +1,45 @@
-import type { ClauseResult, Facts, FactValue, Finding, Review, Step } from '../types'
+import type { ClauseResult, Facts, FactValue, Finding, Review, Step, Trap, TrapKind } from '../types'
 
 export const PLACE_BLANK = '[JURISDICTION TO BE CHOSEN BY REVIEWER]'
 
-export type Filter = 'suggested' | 'needs_you' | 'compliant' | 'unchecked'
+export type Filter = 'suggested' | 'needs_you' | 'compliant' | 'unchecked' | 'hidden'
+
+export const trapsOf = (clause: ClauseResult): Trap[] => clause.traps ?? []
+
+export const TRAP_NAMES: Record<TrapKind, string> = {
+  hidden_exception: 'Hidden exception',
+  one_sided_control: 'One-sided control',
+  weak_promise: 'Weak promise',
+  silence_as_consent: 'Silence counts as consent',
+  override: 'Overrides other clauses',
+  blocked_right: 'Blocked right',
+  narrowed_definition: 'Narrowed definition',
+}
+
+/** Every rule passed, yet the wording hides something. */
+export const passesButHides = (clause: ClauseResult) =>
+  trapsOf(clause).length > 0 &&
+  clause.findings.length > 0 &&
+  clause.findings.every((f) => f.verdict === 'pass')
 
 export const isUnchecked = (clause: ClauseResult) =>
   clause.status === 'not_covered' || clause.uncovered_terms.length > 0
 
+/** The playbook check asks for a change or an answer. */
 export const needsAction = (clause: ClauseResult) =>
   clause.status === 'suggested' || clause.status === 'needs_you'
 
+/** A person can decide on this clause: it needs action, or it hides something. */
+export const isDecidable = (clause: ClauseResult) =>
+  needsAction(clause) || trapsOf(clause).length > 0
+
 export const matches = (clause: ClauseResult, filter: Filter | null) =>
-  filter === null || (filter === 'unchecked' ? isUnchecked(clause) : clause.status === filter)
+  filter === null ||
+  (filter === 'unchecked'
+    ? isUnchecked(clause)
+    : filter === 'hidden'
+      ? trapsOf(clause).length > 0
+      : clause.status === filter)
 
 export const asksForPlace = (clause: ClauseResult) =>
   clause.proposed_text?.includes(PLACE_BLANK) ?? false
@@ -25,7 +53,6 @@ export function proposedWith(clause: ClauseResult, answer: string): string | nul
 
 /** The wording the contract shows now: the draft, the chosen text, or the original after a rejection. */
 export function currentText(clause: ClauseResult, answer: string): string {
-  if (!needsAction(clause)) return clause.original_text
   if (clause.decision?.action === 'reject') return clause.original_text
   return clause.decision?.final_text ?? proposedWith(clause, answer) ?? clause.original_text
 }
@@ -101,7 +128,7 @@ export interface Tally {
 }
 
 export function tally(review: Review): Tally {
-  const clauses = review.clauses.filter(needsAction)
+  const clauses = review.clauses.filter(isDecidable)
   const by = (action: string | undefined) => clauses.filter((c) => c.decision?.action === action)
   return {
     accepted: by('accept'),
@@ -116,6 +143,7 @@ export const STEPS = [
   { key: 'reader', label: 'Reader', job: 'Pulls out the facts and exact quotes' },
   { key: 'second_reader', label: 'Second reader', job: 'Does the same job on a different model' },
   { key: 'check_playbook', label: 'Check playbook', job: 'Compares the facts with each rule' },
+  { key: 'meaning_reader', label: 'Meaning reader', job: 'Looks for wording that hides its real meaning' },
   { key: 'drafter', label: 'Drafter', job: 'Writes replacement wording' },
   { key: 'critic', label: 'Critic', job: 'Reads the new wording from scratch' },
   { key: 'recheck', label: 'Recheck', job: 'Checks the new wording against the rules' },
@@ -124,7 +152,7 @@ export const STEPS = [
 
 const stepKey = (name: string) => name.trim().toLowerCase().replace(/[\s-]+/g, '_')
 
-/** All eight steps in order, waiting until the server reports them. */
+/** All the steps in order, waiting until the server reports them. */
 export function allSteps(reported: Step[]) {
   return STEPS.map(({ key, label, job }) => {
     const step = reported.findLast((s) => stepKey(s.name) === key)

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { messageOf } from '../lib/errors'
-import { plural } from '../lib/review'
+import { isDecidable, plural } from '../lib/review'
 import type { Review } from '../types'
 import { goToClause } from './ReviewScreen'
 
@@ -12,7 +12,7 @@ export function FinishBar(props: { review: Review; saving: boolean; onFinish: ()
 
   const open = review.clauses.filter((c) => !c.decision)
   const waiting = open.filter((c) => c.status === 'needs_you')
-  const undecided = open.filter((c) => c.status === 'suggested')
+  const undecided = open.filter((c) => isDecidable(c) && c.status !== 'needs_you')
 
   async function finish() {
     setBusy(true)
@@ -39,7 +39,7 @@ export function FinishBar(props: { review: Review; saving: boolean; onFinish: ()
                 </button>
               </>
             ) : undecided.length > 0 ? (
-              `${plural(undecided.length, 'suggested change has', 'suggested changes have')} no decision yet.`
+              `${plural(undecided.length, 'clause has', 'clauses have')} no decision yet.`
             ) : (
               'Nothing is waiting for a decision.'
             )}
@@ -67,7 +67,7 @@ export function FinishBar(props: { review: Review; saving: boolean; onFinish: ()
         className="m-auto w-[min(520px,calc(100vw-32px))] rounded border border-line bg-sheet p-6 text-ink backdrop:bg-ink/40"
       >
         <h2 id="finish-title" className="text-17 font-semibold">
-          {plural(undecided.length, 'suggested change has', 'suggested changes have')} no decision
+          {plural(undecided.length, 'clause has', 'clauses have')} no decision
         </h2>
         <p className="mt-2">If you finish now, these stay undecided. They are not counted as accepted.</p>
         <ul className="mt-3 flex flex-col items-start gap-1">

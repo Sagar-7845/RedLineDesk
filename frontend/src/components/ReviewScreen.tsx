@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '../api'
 import { messageOf } from '../lib/errors'
-import { matches, needsAction, ruleName, type Filter } from '../lib/review'
+import { matches, needsAction, ruleName, trapsOf, type Filter } from '../lib/review'
 import type { DecisionRequest, Review } from '../types'
 import { ClauseRow } from './ClauseRow'
 import { FinishBar } from './FinishBar'
@@ -110,6 +110,7 @@ export function ReviewScreen({ first, runAgain }: { first: Review; runAgain: Rea
               saving={saving.has(clause.clause_id)}
               error={errors[clause.clause_id]}
               onSelect={() => setSelected(clause.clause_id)}
+              onShowNote={() => setFilter((f) => (matches(clause, f) ? f : null))}
               onDecide={(request) => decide(clause.clause_id, request)}
             />
           ))}
@@ -167,9 +168,11 @@ function ResultLine(props: { review: Review; filter: Filter | null; onFilter: (f
   const { review, filter, onFilter } = props
   const count = (f: Filter) => review.clauses.filter((c) => matches(c, f)).length
   const unchecked = count('unchecked')
+  const hidden = review.clauses.reduce((sum, c) => sum + trapsOf(c).length, 0)
   const parts: [Filter, number, string][] = [
     ['suggested', count('suggested'), count('suggested') === 1 ? 'change suggested' : 'changes suggested'],
     ['needs_you', count('needs_you'), count('needs_you') === 1 ? 'needs your decision' : 'need your decision'],
+    ['hidden', hidden, hidden === 1 ? 'hidden meaning found' : 'hidden meanings found'],
     ['compliant', count('compliant'), count('compliant') === 1 ? 'follows the playbook' : 'follow the playbook'],
     ['unchecked', unchecked, unchecked === 1 ? 'has terms no rule checked' : 'have terms no rule checked'],
   ]
@@ -197,6 +200,7 @@ function ResultLine(props: { review: Review; filter: Filter | null; onFilter: (f
             </Fragment>
           ))}
       </h1>
+      {hidden === 0 && <p className="mt-1">No hidden meanings were found. Still read the contract yourself.</p>}
       <p className="mt-1 text-ink-soft" role="status">
         {filter ? 'Only these notes are shown. ' : 'Select a count to show only those notes.'}
         {filter && (

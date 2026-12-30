@@ -1,15 +1,65 @@
-import { memo, useMemo } from 'react'
+import { Fragment, memo, useMemo } from 'react'
 import { diffWords } from '../lib/diff'
+import { markParts, type Mark, type Piece } from '../lib/quote'
 
-export const Redline = memo(function Redline({ before, after }: { before: string; after: string }) {
-  const parts = useMemo(() => diffWords(before, after), [before, after])
-  return parts.map((part, i) =>
-    part.kind === 'del' ? (
-      <del key={i}>{part.text}</del>
-    ) : part.kind === 'ins' ? (
-      <ins key={i}>{part.text}</ins>
-    ) : (
-      part.text
-    ),
-  )
-})
+interface Props {
+  before: string
+  after: string
+  /** Quotes with a hidden meaning, as places in "before". */
+  marks: Mark[]
+  onOpenMark: (index: number) => void
+}
+
+export const Redline = memo(
+  function Redline({ before, after, marks, onOpenMark }: Props) {
+    const parts = useMemo(() => diffWords(before, after), [before, after])
+    const pieces = useMemo(() => markParts(parts, before, marks), [parts, before, marks])
+
+    const quoted = (piece: Piece, key: number) =>
+      piece.marks.length > 0 ? (
+        <span key={key} className="trap-quote" onClick={() => onOpenMark(piece.marks[0])}>
+          {piece.text}
+        </span>
+      ) : (
+        <Fragment key={key}>{piece.text}</Fragment>
+      )
+    const numbers = (list: Piece[]) =>
+      list
+        .flatMap((piece) => piece.ends)
+        .map((index) => (
+          <button
+            key={`n${index}`}
+            type="button"
+            className="trap-number"
+            aria-label={`Hidden meaning ${index + 1}. Open the explanation`}
+            onClick={() => onOpenMark(index)}
+          >
+            {index + 1}
+          </button>
+        ))
+
+    return parts.map((part, i) => {
+      if (part.kind === 'same')
+        return pieces[i].map((piece, j) => (
+          <Fragment key={`${i}-${j}`}>
+            {quoted(piece, j)}
+            {numbers([piece])}
+          </Fragment>
+        ))
+      if (part.kind === 'del')
+        return (
+          <Fragment key={i}>
+            <del>{pieces[i].map(quoted)}</del>
+            {parts[i + 1]?.kind !== 'ins' && numbers(pieces[i])}
+          </Fragment>
+        )
+      return (
+        <Fragment key={i}>
+          <ins>{part.text}</ins>
+          {parts[i - 1]?.kind === 'del' && numbers(pieces[i - 1])}
+        </Fragment>
+      )
+    })
+  },
+  (a, b) => a.before === b.before && a.after === b.after && a.marks === b.marks,
+)

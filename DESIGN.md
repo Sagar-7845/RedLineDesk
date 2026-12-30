@@ -35,7 +35,7 @@ Red and blue belong to the redline, as in Word. Never use them for buttons, badg
 A large text box on the sheet, three sample contracts as plain buttons, a file picker, and one main button: "Review contract". A small line reads "Demo only. Do not paste a real contract."
 
 ## While it runs
-Show the eight pipeline steps by name with a live state and time, next to the contract, which is already readable. Use skeleton notes at fixed heights so nothing jumps. Never use a full-page spinner.
+Show the nine pipeline steps by name ("Meaning reader" comes after "Check playbook") with a live state and time, next to the contract, which is already readable. Use skeleton notes at fixed heights so nothing jumps. Never use a full-page spinner.
 
 ## A margin note
 1. Status in words: "Suggested change", "Needs you", "Follows the playbook" or "No rule covers this"
@@ -46,6 +46,16 @@ Show the eight pipeline steps by name with a live state and time, next to the co
 6. "Why?" opens the four checks, each passed or failed with its reason, the playbook rule, and what each Reader found
 
 Order notes by clause. Needs-you notes are open by default. Compliant notes are one line.
+
+Accept, Edit and Reject show only where there is something to decide. With no suggested rewrite, "Keep as written" replaces Accept and needs a short reason.
+
+## Hidden meaning
+- In the contract, the exact quote has a dotted ink underline and a small number. Selecting it opens its explanation in the note.
+- In the note, under "Hidden meaning": the exact words, "What it looks like" beside "What it really means", "Harm it could do" (the largest text in the note), "Example", "Who benefits", and "Safer wording (a suggestion)".
+- The first explanation is open. The others are one line each and open on click.
+- When every rule passed, say "The numbers pass, but the meaning may not."
+- "Use safer wording" only fills the Edit box. A person checks it and saves it.
+- The top line counts them as a filter. With none: "No hidden meanings were found. Still read the contract yourself."
 
 ## Motion
 Only two moments: a step completing, and a redline appearing (200ms fade). Respect prefers-reduced-motion.

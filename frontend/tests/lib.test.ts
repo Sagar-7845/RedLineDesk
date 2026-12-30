@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { diffWords } from '../src/lib/diff.ts'
 import { countChars, fileProblem, MAX_BYTES } from '../src/lib/file.ts'
+import { findQuote, markParts, replaceQuote } from '../src/lib/quote.ts'
 import {
-  allSteps, currentText, headingLength, PLACE_BLANK, proposedWith, readersDisagree, tally,
+  allSteps, currentText, headingLength, isDecidable, passesButHides, PLACE_BLANK, proposedWith, readersDisagree, tally,
 } from '../src/lib/review.ts'
 
 const show = (a: string, b: string) =>
@@ -65,7 +66,8 @@ test('heading is found with its number, and absent headings give 0', () => {
 })
 test('steps are matched by name in any style', () => {
   const steps = allSteps([{ name: 'Second Reader', status: 'running', duration_ms: null, batch: 2, batch_count: 4 }])
-  assert.equal(steps.length, 8)
+  assert.equal(steps.length, 9)
+  assert.equal(steps[4].key, 'meaning_reader')
   assert.equal(steps[2].batch, 2)
 })
 test('readers disagree when one fact differs or one reader found nothing', () => {
@@ -80,4 +82,45 @@ test('file checks at the size boundary, and characters counted like Python', () 
   assert.match(fileProblem({ name: 'a.doc', size: 1 })!, /\.docx/)
   assert.match(fileProblem({ name: 'a.txt', size: 0 })!, /no text/)
   assert.equal(countChars('a𝒳'), 2)
+})
+
+test('a quote is found exactly, or with other spacing, case, quotes and dashes', () => {
+  assert.deepEqual(findQuote('x (a.b) y', '(a.b)'), { start: 2, end: 7 })
+  assert.deepEqual(findQuote('The “Fees”\nare non–refundable.', 'the "fees" are non-refundable.'), { start: 0, end: 30 })
+  assert.equal(findQuote('abc', 'abd'), null)
+  assert.equal(findQuote('abc', ' '), null)
+})
+test('a marked quote covers its words even where some are changed', () => {
+  const [before, now] = ['Pay in 10 days or lose it.', 'Pay in 30 days or lose it.']
+  const mark = { index: 0, ...findQuote(before, 'in 10 days')! }
+  const parts = diffWords(before, now)
+  const pieces = markParts(parts, before, [mark]).flat()
+  assert.equal(pieces.filter((p) => p.marks.length).map((p) => p.text).join('|'), 'in |10| days')
+  assert.equal(pieces.filter((p) => p.ends.length).length, 1)
+  assert.equal(pieces.map((p) => p.text).join(''), parts.map((p) => p.text).join(''))
+})
+test('overlapping quotes each end once', () => {
+  const text = 'one two three four'
+  const marks = ['one two three', 'two three four'].map((q, index) => ({ index, ...findQuote(text, q)! }))
+  const pieces = markParts(diffWords(text, text), text, marks).flat()
+  assert.deepEqual(pieces.map((p) => [p.text, p.marks.join(), p.ends.join()]),
+    [['one', '0', ''], [' ', '0', ''], ['two three', '0,1', '0'], [' ', '1', ''], ['four', '1', '1']].reduce<string[][]>((all, p) => {
+      const last = all.at(-1)
+      if (last && last[1] === p[1] && !last[2]) { last[0] += p[0]; last[2] = p[2] } else all.push([...p])
+      return all
+    }, []))
+})
+test('safer words replace the quote in the original and in a changed version', () => {
+  const o = 'Notice of 10 days applies. End.'
+  assert.equal(replaceQuote(o, o, 'of 10 days', 'of $& 60 days')!.text, 'Notice of $& 60 days applies. End.')
+  assert.equal(replaceQuote(o, 'Notice of 30 days applies. New. End.', 'of 10 days', 'of 60 days')!.text,
+    'Notice of 60 days applies. New. End.')
+  assert.equal(replaceQuote(o, 'Notice of 30 days applies.', '10', '60')!.text, 'Notice of 60 days applies.')
+  assert.equal(replaceQuote(o, o, 'missing', 'x'), null)
+})
+test('a clause that passes but hides something can be decided, and a missing trap list is empty', () => {
+  const passed = { ...base, status: 'compliant' as const, findings: [{ verdict: 'pass' }], traps: [{}] } as never
+  assert.equal(isDecidable(passed), true)
+  assert.equal(passesButHides(passed), true)
+  assert.equal(isDecidable({ ...base, status: 'compliant' }), false)
 })

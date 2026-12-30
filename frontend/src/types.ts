@@ -42,6 +42,28 @@ export interface UncoveredTerm {
   why_it_matters: string
 }
 
+export type TrapKind =
+  | 'hidden_exception'
+  | 'one_sided_control'
+  | 'weak_promise'
+  | 'silence_as_consent'
+  | 'override'
+  | 'blocked_right'
+  | 'narrowed_definition'
+
+/** Wording that means something other than it seems to. */
+export interface Trap {
+  kind: TrapKind
+  quote: string
+  looks_like: string
+  really_means: string
+  harm: string
+  example: string
+  who_benefits: 'vendor' | 'customer' | 'unclear'
+  safer_words: string | null
+  rule_id: string | null
+}
+
 export interface Decision {
   action: DecisionAction
   final_text: string | null
@@ -58,6 +80,8 @@ export interface ClauseResult {
   question: string | null
   findings: Finding[]
   uncovered_terms: UncoveredTerm[]
+  /** A missing list means none were found. */
+  traps?: Trap[]
   decision: Decision | null
 }
 

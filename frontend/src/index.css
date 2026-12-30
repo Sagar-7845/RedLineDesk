@@ -104,6 +104,12 @@
   .field {
     @apply w-full rounded border border-ink-soft bg-sheet px-3 py-2 text-ink;
   }
+  .trap-quote {
+    @apply cursor-pointer underline decoration-ink decoration-dotted decoration-2 underline-offset-4;
+  }
+  .trap-number {
+    @apply mx-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded border border-ink bg-sheet px-1 font-sans text-13 leading-none font-semibold text-ink no-underline;
+  }
   .notice {
     @apply rounded border border-ask bg-ask-soft px-3 py-2 text-ask;
   }
