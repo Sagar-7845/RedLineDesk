@@ -1,0 +1,130 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-*: initial;
+  --color-desk: #e9ecea;
+  --color-sheet: #ffffff;
+  --color-ink: #17201c;
+  --color-ink-soft: #55615b;
+  --color-line: #cdd3cf;
+  --color-action: #0e5a47;
+  --color-action-dark: #0a4637;
+  --color-picked: #eff5f2;
+  --color-cut: #b3261e;
+  --color-add: #1b4fc4;
+  --color-ask: #8a5200;
+  --color-ask-soft: #fff3dc;
+
+  --font-sans: 'Instrument Sans', system-ui, sans-serif;
+  --font-serif: 'Source Serif 4', Georgia, serif;
+
+  --text-*: initial;
+  --text-13: 13px;
+  --text-13--line-height: 1.45;
+  --text-15: 15px;
+  --text-15--line-height: 1.5;
+  --text-17: 17px;
+  --text-17--line-height: 1.5;
+  --text-22: 22px;
+  --text-22--line-height: 1.3;
+  --text-30: 30px;
+  --text-30--line-height: 1.2;
+
+  --radius-*: initial;
+  --radius: 4px;
+
+  --breakpoint-*: initial;
+  --breakpoint-wide: 900px;
+}
+
+@layer base {
+  html {
+    scroll-padding-block: 24px 120px;
+  }
+  body {
+    @apply bg-desk font-sans text-15 text-ink;
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-action);
+    outline-offset: 2px;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  del {
+    @apply text-cut line-through;
+  }
+  ins {
+    @apply text-add underline underline-offset-2;
+  }
+  del + ins {
+    margin-left: 3px;
+  }
+  del,
+  ins {
+    animation: appear 200ms ease-out;
+  }
+  ::placeholder {
+    color: var(--color-ink-soft);
+    opacity: 1;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-10 items-center justify-center rounded border border-line bg-sheet px-4 py-2 text-15 font-medium;
+  }
+  .btn:hover:not(:disabled) {
+    @apply border-ink-soft;
+  }
+  .btn-main {
+    @apply border-action bg-action text-sheet;
+  }
+  .btn-main:hover:not(:disabled) {
+    @apply border-action-dark bg-action-dark;
+  }
+  .btn:disabled {
+    @apply cursor-not-allowed border-line bg-desk text-ink-soft;
+  }
+  .link {
+    @apply rounded font-medium text-action underline underline-offset-3;
+  }
+  .link:hover {
+    @apply text-action-dark decoration-2;
+  }
+  .link:disabled,
+  .link[aria-disabled='true'] {
+    @apply cursor-not-allowed text-ink-soft no-underline;
+  }
+  .contract {
+    @apply max-w-[68ch] font-serif text-17 leading-[1.65] whitespace-pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .field {
+    @apply w-full rounded border border-ink-soft bg-sheet px-3 py-2 text-ink;
+  }
+  .notice {
+    @apply rounded border border-ask bg-ask-soft px-3 py-2 text-ask;
+  }
+}
+
+.step-done {
+  animation: appear 200ms ease-out;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
