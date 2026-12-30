@@ -1,3 +1,4 @@
+import { inShort, plainClause } from '../src/lib/plain.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { diffWords, fitsAbove } from '../src/lib/diff.ts'
@@ -214,11 +215,45 @@ test('only the changed sentences are reported', () => {
   assert.deepEqual(changedSentences('A.  B b.', 'Aa. B b. Cc.'), [{ before: 'A. B b.', after: 'Aa. B b. Cc.' }])
   assert.deepEqual(changedSentences('Same  text.', 'Same text.'), [])
 })
+test('the report in plain words: at most four short sentences, and never ready while something is open', () => {
+  const c = (clause_id: string, action: string | null, more = {}) => ({ ...base, clause_id, heading: 'Payment', status: 'suggested',
+    original_text: 'Pay within 10 days.', proposed_text: 'Pay within 30 days.', uncovered_terms: [],
+    findings: [{ rule_id: 'payment_terms', rule_text: 'r', verdict: 'deviation', severity: 'escalate', reason: 'x', reader_a: { payment_days: 10 }, reader_b: { payment_days: 10 } }],
+    decision: action && { action, final_text: action === 'accept' ? 'Pay within 30 days.' : null, answer: null }, ...more })
+  const short = (review: object) => inShort(review as never, reportGroups(review as never))
+  const preamble = 'CLOUD AGREEMENT\n\nThis is made between Acme Ltd. ("Vendor") and Zycus Inc. ("Customer").'
+  const open = { title: 'T', preamble, clauses: [c('1', 'accept'), c('2', 'escalate'), c('3', null), c('4', null, { status: 'not_covered', findings: [] })],
+    rules_not_found: [{ rule_id: 'governing_law', rule_text: 'r' }] }
+  const lines = short(open)
+  assert.equal(lines.length, 4)
+  assert.equal(lines[0], 'This is a cloud agreement between Acme Ltd. (the vendor) and Zycus Inc. (the customer).')
+  assert.match(lines[1], /not ready to sign: 1 change needs .*, 1 clause waits .* and 1 clause has no decision/)
+  assert.match(lines[2], /bills are due in 10 days/)
+  assert.match(lines[3], /whose law applies.*clause 4/)
+  const passed = c('1', null, { status: 'compliant', findings: [{ rule_id: 'x', verdict: 'pass', reason: 'Fine', reader_a: {}, reader_b: {} }] })
+  const clear = short({ title: 'Mine', clauses: [passed] })
+  assert.equal(clear[0], 'This report is about “Mine”.')
+  assert.match(clear[1], /nothing that is still open/)
+  assert.match(short({ title: 'Mine', clauses: [open.clauses[3]] })[1], /not ready to sign/)
+})
+test('each clause in plain words: numbers, added sentences, unknown rules and readings that differ', () => {
+  const clause = (more: object) => plainClause({ ...base, heading: '', uncovered_terms: [], findings: [], ...more } as never)
+  const was = 'Renew unless notice is given 10 days before. Either party may leave on 7 days notice.'
+  const now = 'Renew unless notice is given 30 days before. No fee is due. Either party may leave on 30 days notice.'
+  assert.deepEqual(clause({ original_text: was, decision: { action: 'edit', final_text: now, answer: null } }).changed,
+    ['We changed 10 days to 30 days.', 'We added: “No fee is due.”', 'We changed 7 days to 30 days.'])
+  const finding = { rule_id: 'own_rule', rule_text: 'Verdict on the playbook check', verdict: 'deviation', severity: 'negotiate', reason: 'A deviation on indemnity', reader_a: { a: 1 }, reader_b: { a: 1 } }
+  const own = clause({ findings: [finding] })
+  assert.deepEqual(own.says, ["A difference from our rules on indemnity (a promise to pay for the other side's losses)."])
+  assert.doesNotMatch(JSON.stringify(own), /deviation|verdict|playbook/i)
+  assert.match(clause({ findings: [{ ...finding, reader_a: { data_owner: 'vendor' }, reader_b: { data_owner: 'split' } }] }).says[0], /do not agree.*owns the data.*owns part/)
+  assert.match(clause({ status: 'not_covered', original_text: 'Vendor is liable.' }).says.join(), /“Vendor is liable.”.*“liable” means/)
+})
 test('report groups: unchanged accepts and rejects are kept, undecided wording is never used', () => {
   const c = (clause_id: string, action: string | null, final_text: string | null) =>
     ({ ...base, clause_id, original_text: 'old', proposed_text: 'new', status: 'suggested', decision: action && { action, final_text, answer: null } })
   const clauses = [c('1', 'accept', 'new'), c('2', 'accept', 'old'), c('3', 'reject', 'old'), c('4', 'escalate', 'old'), c('5', null, null)]
   const groups = reportGroups({ clauses } as never)
-  assert.equal(reportSentence(groups), '1 change to send, 1 escalated, 2 kept as written, 1 without a decision.')
+  assert.equal(reportSentence(groups), '1 change to send, 1 waiting for an answer, 2 kept as written, 1 without a decision.')
   assert.deepEqual(clauses.map((x) => finalText(x as never)), ['new', 'old', 'old', 'old', 'old'])
 })

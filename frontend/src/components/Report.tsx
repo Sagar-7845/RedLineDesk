@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { diffWords } from '../lib/diff'
 import { loadReply, saveReply } from '../lib/drafts'
 import { vendorChanges, vendorReply } from '../lib/reply'
+import { inShort, legalWords, nextSteps, NOT_LEGAL_ADVICE, plainClause } from '../lib/plain'
 import {
-  bodies, changedSentences, changeReason, clauseName, finalText, reportGroups, reportSentence, type ReportGroups,
+  bodies, changedSentences, clauseName, finalText, isChanged, reportGroups, reportSentence, type ReportGroups,
 } from '../lib/report'
 import type { ClauseResult, Review } from '../types'
 
@@ -66,7 +67,7 @@ export function Report({ review, onBack }: { review: Review; onBack: () => void 
       </div>
 
       <Panel index={0} shown={tab === 0} printed>
-        <SummaryTab groups={groups} />
+        <SummaryTab review={review} groups={groups} />
       </Panel>
       <Panel index={1} shown={tab === 1} printed>
         <FinalContract review={review} groups={groups} />
@@ -93,66 +94,42 @@ function Panel(props: { index: number; shown: boolean; printed?: boolean; childr
   )
 }
 
-function SummaryTab({ groups }: { groups: ReportGroups }) {
-  const { changes, escalated, kept, undecided, unchecked } = groups
-  const counts: [number, string][] = [
-    [changes.length, 'to send'],
-    [escalated.length, 'escalated'],
-    [kept.length, 'kept as written'],
-    [undecided.length, 'no decision'],
-    [unchecked.length, 'not checked'],
-  ]
+function SummaryTab({ review, groups }: { review: Review; groups: ReportGroups }) {
+  const short = useMemo(() => inShort(review, groups), [review, groups])
+  const steps = useMemo(() => nextSteps(review, groups), [review, groups])
   return (
     <div className="flex flex-col gap-10">
-      <dl className="grid grid-cols-2 gap-3 wide:grid-cols-5 print:grid-cols-5">
-        {counts.map(([n, word]) => (
-          <div key={word} className="card flex flex-col-reverse p-4">
-            <dt className="text-ink-soft">{word}</dt>
-            <dd className="text-30 font-semibold">{n}</dd>
-          </div>
-        ))}
-      </dl>
-      <Group title="Changes to send" clauses={changes}>
-        {(clause) => <Change clause={clause} />}
-      </Group>
-      <Group title="Escalated" clauses={escalated}>
-        {(clause) => <Said label="Reviewer's note" text={clause.decision?.answer} none="No note was written." />}
-      </Group>
-      <Group title="Kept as written" clauses={kept}>
-        {(clause) => (
-          <Said
-            label="Reason"
-            text={clause.decision?.answer}
-            none={
-              clause.decision?.action === 'reject' ? 'The suggested change was rejected.' : 'No reason was written.'
-            }
-          />
-        )}
-      </Group>
-      <Group title="No decision" clauses={undecided}>
-        {(clause) => <p>{changeReason(clause)} The original wording stays.</p>}
-      </Group>
-      <Group title="Not checked by any rule" clauses={unchecked}>
-        {(clause) =>
-          clause.uncovered_terms.length > 0 ? (
-            <ul className="flex flex-col gap-2">
-              {clause.uncovered_terms.map((term) => (
-                <li key={term.quote}>
-                  <q className="font-serif">{term.quote}</q> {term.why_it_matters}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>No playbook rule covers this clause. Read it yourself.</p>
-          )
-        }
-      </Group>
+      <section className="card border-l-4 border-l-action p-4 wrap-anywhere wide:p-6 print:break-inside-avoid">
+        <h2 className="text-22 font-semibold">In short</h2>
+        <div className="mt-2 flex max-w-[68ch] flex-col gap-2 text-17">
+          {short.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      </section>
+      <p className="-mb-6 text-ink-soft">Clause by clause. “You” means Zycus.</p>
+      <Group title="Changes to send" clauses={groups.changes} />
+      <Group title="Waiting for an answer" clauses={groups.escalated} />
+      <Group title="No decision yet" clauses={groups.undecided} />
+      <Group title="Kept as written" clauses={groups.kept} />
+      <Group title="Read these yourself" clauses={groups.unchecked} />
+      <Group title="No problem found" clauses={groups.fine} />
+      <section className="print:break-inside-avoid">
+        <h2 className="text-22 font-semibold">Next steps</h2>
+        <ol className="mt-3 flex max-w-[68ch] list-decimal flex-col gap-2 pl-6 text-17">
+          {steps.map((step) => (
+            <li key={step} className="pl-1">
+              {step}
+            </li>
+          ))}
+        </ol>
+        <p className="mt-6 text-ink-soft">{NOT_LEGAL_ADVICE}</p>
+      </section>
     </div>
   )
 }
 
-function Group(props: { title: string; clauses: ClauseResult[]; children: (clause: ClauseResult) => ReactNode }) {
-  const { title, clauses, children } = props
+function Group({ title, clauses }: { title: string; clauses: ClauseResult[] }) {
   if (clauses.length === 0) return null
   return (
     <section>
@@ -160,8 +137,7 @@ function Group(props: { title: string; clauses: ClauseResult[]; children: (claus
       <ul className="mt-3 flex flex-col gap-3">
         {clauses.map((clause) => (
           <li key={clause.clause_id} className="card p-4 wrap-anywhere wide:p-5 print:break-inside-avoid">
-            <h3 className="mb-2 text-17 font-semibold">{clauseName(clause)}</h3>
-            {children(clause)}
+            <ClauseCard clause={clause} />
           </li>
         ))}
       </ul>
@@ -169,34 +145,80 @@ function Group(props: { title: string; clauses: ClauseResult[]; children: (claus
   )
 }
 
-const Said = ({ label, text, none }: { label: string; text?: string | null; none: string }) =>
-  text ? (
-    <p>
-      <span className="text-ink-soft">{label}:</span> {text}
-    </p>
-  ) : (
-    <p>{none}</p>
+function ClauseCard({ clause }: { clause: ClauseResult }) {
+  const { says, matters, changed, next } = plainClause(clause)
+  const heading = legalWords(clause.heading)[0]
+  const note = clause.decision?.answer
+  return (
+    <>
+      <h3 className="text-17 font-semibold">
+        {clauseName(clause)}
+        {heading && <span className="font-normal text-ink-soft"> ({heading.meaning})</span>}
+      </h3>
+      <dl className="mt-3 flex flex-col gap-3">
+        <Answer label="What the contract says" lines={says} />
+        <Answer label="Why it matters to you" lines={matters} />
+        <Answer label="What we changed" lines={changed}>
+          {!isChanged(clause) && note && (
+            <p>
+              <span className="text-ink-soft">Reviewer's note:</span> {note}
+            </p>
+          )}
+          {isChanged(clause) && <ExactWords clause={clause} />}
+        </Answer>
+        <Answer label="What to do next" lines={next} strong />
+      </dl>
+    </>
   )
+}
 
-function Change({ clause }: { clause: ClauseResult }) {
+function Answer(props: { label: string; lines: string[]; strong?: boolean; children?: ReactNode }) {
+  const { label, lines, strong, children } = props
+  return (
+    <div className="grid gap-x-6 gap-y-0.5 wide:grid-cols-[180px_minmax(0,1fr)] print:grid-cols-[150px_minmax(0,1fr)]">
+      <dt className="text-ink-soft">{label}</dt>
+      <dd className={`flex max-w-[76ch] flex-col gap-1 ${strong ? 'font-medium' : ''}`}>
+        {lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+        {children}
+      </dd>
+    </div>
+  )
+}
+
+/** The old and new wording, for anyone who wants to check it. */
+function ExactWords({ clause }: { clause: ClauseResult }) {
+  const [open, setOpen] = useState(false)
   const [full, setFull] = useState(false)
   const { before, after } = bodies(clause)
   const rows = full ? [{ before, after }] : changedSentences(before, after)
   return (
-    <>
-      <p>{changeReason(clause)}</p>
-      <div className="mt-4 flex flex-col gap-4">
-        {rows.map((row, i) => (
-          <div key={i} className="grid gap-4 wide:grid-cols-2 wide:gap-8 print:grid-cols-2">
-            <Side title="Before" row={row} kind="del" empty="Not in the original." />
-            <Side title="After" row={row} kind="ins" empty="Removed." />
-          </div>
-        ))}
-      </div>
-      <button type="button" className="link mt-3 py-1 print:hidden" aria-expanded={full} onClick={() => setFull(!full)}>
-        {full ? 'Show only the changes' : 'Show full clause'}
+    <div>
+      <button type="button" className="link py-1 print:hidden" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? 'Hide the exact wording' : 'Show the exact wording'}
       </button>
-    </>
+      {open && (
+        <>
+          <div className="mt-2 flex flex-col gap-4">
+            {rows.map((row, i) => (
+              <div key={i} className="grid gap-4 wide:grid-cols-2 wide:gap-8 print:grid-cols-2">
+                <Side title="Before" row={row} kind="del" empty="Not in the original." />
+                <Side title="After" row={row} kind="ins" empty="Removed." />
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="link mt-3 py-1 print:hidden"
+            aria-expanded={full}
+            onClick={() => setFull(!full)}
+          >
+            {full ? 'Show only the changes' : 'Show full clause'}
+          </button>
+        </>
+      )}
+    </div>
   )
 }
 
@@ -238,14 +260,14 @@ function FinalContract({ review, groups }: { review: Review; groups: ReportGroup
     <section>
       <h2 className="text-22 font-semibold">Final contract</h2>
       <p className="mt-1 text-ink-soft">
-        Accepted and edited wording is in place. Escalated and undecided clauses keep the original wording.
+        Accepted and edited wording is in place. Clauses waiting for an answer or without a decision keep the original wording.
       </p>
       <div className="card mt-4 px-4 py-6 wide:px-16 wide:py-12 print:border-0 print:p-0">
         <div className="mx-auto max-w-[620px] print:max-w-none">
         {review.preamble && <div className="contract mb-6">{review.preamble}</div>}
         {review.clauses.map((clause) => {
           const label =
-            clause.decision?.action === 'escalate' ? 'Escalated' : open.has(clause) ? 'No decision' : null
+            clause.decision?.action === 'escalate' ? 'Waiting for an answer' : open.has(clause) ? 'No decision' : null
           return (
             <div key={clause.clause_id} className="mb-6 last:mb-0">
               {label && (
