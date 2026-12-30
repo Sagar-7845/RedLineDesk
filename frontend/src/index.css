@@ -30,6 +30,9 @@
   --text-30: 30px;
   --text-30--line-height: 1.2;
 
+  --text-40: 40px;
+  --text-40--line-height: 1.15;
+
   --radius-*: initial;
   --radius: 4px;
 
@@ -75,8 +78,12 @@
   .btn {
     @apply inline-flex min-h-10 items-center justify-center rounded border border-line bg-sheet px-4 py-2 text-15 font-medium;
   }
+  .btn,
+  .card {
+    transition: background-color 120ms, border-color 120ms;
+  }
   .btn:hover:not(:disabled) {
-    @apply border-ink-soft;
+    @apply border-ink-soft bg-picked;
   }
   .btn-main {
     @apply border-action bg-action text-sheet;
