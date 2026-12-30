@@ -1,6 +1,7 @@
 """Runs reviews in one background thread, and writes each step to the database as it happens."""
 import json
 import logging
+import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -8,7 +9,8 @@ from datetime import timedelta
 from sqlalchemy import select, update
 
 from .config import load_settings
-from .db import ReviewRow, StepLogRow, now
+from .custom import load_rules
+from .db import PlaybookRow, ReviewPlaybookRow, ReviewRow, StepLogRow, now
 from .llm import GroqClient, LLMError
 from .pipeline import StepEvent, run_review
 from .playbook import load_playbook
@@ -29,6 +31,7 @@ class Runner:
         self._sessions = sessions
         self._make_llm = make_llm or self._groq
         self._llm = None
+        self._llm_lock = threading.Lock()
         # One worker, because all reviews share one small token limit. Later ones wait as "queued".
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="review")
         self._waiting: set[str] = set()
@@ -37,6 +40,13 @@ class Runner:
     def _groq():
         settings = load_settings()
         return GroqClient(settings), (settings.primary_model, settings.second_model)
+
+    def llm(self):
+        """The one shared client and its two models, so every call counts against the same token limit."""
+        with self._llm_lock:
+            if self._llm is None:
+                self._llm = self._make_llm()
+            return self._llm
 
     def submit(self, review_id: str) -> None:
         self._waiting.add(review_id)
@@ -61,11 +71,13 @@ class Runner:
                 review = db.get(ReviewRow, review_id)
                 review.status, review.updated_at = "running", now()
                 text = review.source_text
+                link = db.get(ReviewPlaybookRow, review_id)
+                custom = db.get(PlaybookRow, link.playbook_id) if link else None
+                rules = load_rules(custom.rules) if custom else load_playbook()
+                company = custom.company if custom else None
             self._waiting.discard(review_id)  # Only after the start is saved, or it could look stuck
-            if self._llm is None:
-                self._llm = self._make_llm()
-            client, models = self._llm
-            result = run_review(text, client, load_playbook(), models, lambda e: self._on_step(review_id, e))
+            client, models = self.llm()
+            result = run_review(text, client, rules, models, lambda e: self._on_step(review_id, e), company)
             self._end(review_id, status="done", result=result.model_dump())
         except LLMError as e:
             self._end(review_id, status="failed", error=str(e))

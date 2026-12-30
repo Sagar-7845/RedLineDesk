@@ -35,6 +35,23 @@ class ReviewRow(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class PlaybookRow(Base):
+    """A playbook the user confirmed. It is never changed: a new version is a new row."""
+    __tablename__ = "playbooks"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    company: Mapped[str] = mapped_column(String(80))
+    rules: Mapped[list] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ReviewPlaybookRow(Base):
+    """Which custom playbook a review used. No row means the Zycus playbook.
+    A table of its own, because create_all cannot add a column to the reviews table that is already deployed."""
+    __tablename__ = "review_playbooks"
+    review_id: Mapped[str] = mapped_column(ForeignKey("reviews.id"), primary_key=True)
+    playbook_id: Mapped[str] = mapped_column(ForeignKey("playbooks.id"), index=True)
+
+
 class DecisionRow(Base):
     """Append only. The latest row for a clause wins, and an undo is a row too."""
     __tablename__ = "decisions"

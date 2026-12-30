@@ -11,7 +11,8 @@ from langgraph.graph import END, START, StateGraph
 
 from . import agents
 from .agents import DraftJob, Problem
-from .checks import additions, figures_in, normalise, quote_is_real, same_words, supported, tidy
+from .checks import additions, figures_in, normalise, quote_is_real, same_words, tidy
+from .custom_agents import CustomAgents
 from .llm import LLMError
 from .models import (Check, ClauseResult, CriticClause, Finding, ReaderClause, ReviewResult,
                      RuleFacts, RuleNotFound, Trap, TrapAnswer, UncoveredTerm)
@@ -126,8 +127,7 @@ def pick_reading(rule: Rule, answer: ReaderClause | CriticClause, text: str) -> 
     for reading in answer.readings:
         if reading.rule_id != rule.id:
             continue
-        facts = {name: value if value is not None and supported(name, value, text) else None
-                 for name, value in reading.facts(rule.facts).items()}
+        facts = rule.read(reading, text)
         if not getattr(reading, "quote", "").strip() and all(v is None for v in facts.values()):
             continue  # No words and no facts: the model reported nothing.
         options.append((reading, facts, check(rule, facts)))
@@ -289,7 +289,7 @@ def keep_traps(clause_text: str, contract_text: str, traps: list[TrapAnswer], ru
     return kept[:MAX_TRAPS]
 
 
-def route_clause(clause, matches, same_model, recheck, proposed, terms, traps, rules) -> ClauseResult:
+def route_clause(clause, matches, same_model, recheck, proposed, terms, traps, rules, company) -> ClauseResult:
     findings, questions = [], []
     for m in matches:
         checks = four_checks(m, clause.text, same_model, recheck)
@@ -305,7 +305,7 @@ def route_clause(clause, matches, same_model, recheck, proposed, terms, traps, r
     if traps:
         status = "needs_you"
         levels |= {rules[t.rule_id].severity if t.rule_id else "negotiate" for t in traps}
-        questions.append(TRAP_QUESTION)
+        questions.append(TRAP_QUESTION.replace("Zycus", company.removesuffix(".")))
     severity = next((s for s in ("escalate", "negotiate") if s in levels), None)
     return ClauseResult(clause_id=clause.clause_id, heading=clause.heading, original_text=clause.text,
                         proposed_text=proposed, status=status, severity=severity,
@@ -315,8 +315,10 @@ def route_clause(clause, matches, same_model, recheck, proposed, terms, traps, r
 
 # ---- Graph ----
 
-def build_graph(llm, rules: dict[str, Rule], models: tuple[str, str], reporter: Reporter):
+def build_graph(llm, rules: dict[str, Rule], models: tuple[str, str], reporter: Reporter, company: str | None = None):
     primary, second = models
+    team = CustomAgents(company) if company else agents
+    company = company or "Zycus"
 
     def split(state: State):
         with reporter.step("Split clauses") as done:
@@ -329,7 +331,7 @@ def build_graph(llm, rules: dict[str, Rule], models: tuple[str, str], reporter: 
     def reader(step, model, readings_key, models_key):
         def node(state: State):
             contract = state["contract"]
-            readings, used = agents.read(llm, reporter, step=step, model=model, preamble=contract.preamble,
+            readings, used = team.read(llm, reporter, step=step, model=model, preamble=contract.preamble,
                                          clauses=contract.clauses, rules=rules)
             return {readings_key: readings, models_key: used}
         return node
@@ -348,7 +350,7 @@ def build_graph(llm, rules: dict[str, Rule], models: tuple[str, str], reporter: 
         for m in state["matches"]:
             if m.verdict != "pass":
                 reported.setdefault(m.clause_id, []).append(explain(m.rule, m.facts))
-        traps = agents.find_traps(llm, reporter, model=primary, preamble=contract.preamble,
+        traps = team.find_traps(llm, reporter, model=primary, preamble=contract.preamble,
                                   clauses=contract.clauses, rules=rules, reported=reported)
         if all(m.verdict == "pass" for m in state["matches"]):
             for name in ("Drafter", "Critic", "Recheck"):
@@ -372,14 +374,14 @@ def build_graph(llm, rules: dict[str, Rule], models: tuple[str, str], reporter: 
             if attempt > 1:
                 job.previous = state["drafts"][job.clause.clause_id]
                 job.previous_failures = failed[job.clause.clause_id]
-        texts, wrote = agents.draft(llm, reporter, model=primary, attempt=attempt,
+        texts, wrote = team.draft(llm, reporter, model=primary, attempt=attempt,
                                     preamble=state["contract"].preamble, jobs=work)
         tidied = {j.clause.clause_id: tidy(texts[j.clause.clause_id], j.clause.text) for j in work}
         return {"drafts": state["drafts"] | tidied, "to_check": list(tidied), "attempt": attempt,
                 "drafted_by": state["drafted_by"] | wrote}
 
     def critic(state: State):
-        found, checked = agents.criticise(llm, reporter, model=second, attempt=state["attempt"],
+        found, checked = team.criticise(llm, reporter, model=second, attempt=state["attempt"],
                                           preamble=state["contract"].preamble, jobs=jobs(state, state["to_check"]),
                                           drafts=state["drafts"], rules=rules)
         return {"critiques": state["critiques"] | found, "checked_by": state["checked_by"] | checked}
@@ -411,7 +413,7 @@ def build_graph(llm, rules: dict[str, Rule], models: tuple[str, str], reporter: 
                     c, found,
                     state["models_a"][cid] == state["models_b"][cid],
                     state["rechecks"].get(cid), state["drafts"].get(cid), merge_terms(c.text, shown, a, b),
-                    traps, rules))
+                    traps, rules, company))
             seen = {m.rule.id for m in matches}
             result = ReviewResult(
                 title=contract.title, preamble=contract.preamble, clauses=clauses,
@@ -449,6 +451,7 @@ def build_graph(llm, rules: dict[str, Rule], models: tuple[str, str], reporter: 
 
 
 def run_review(text: str, llm, rules: dict[str, Rule], models: tuple[str, str],
-               on_step: Callable[[StepEvent], None] | None = None) -> ReviewResult:
-    """Runs one review. Raises LLMError with a plain message if any step fails, so nothing partial looks finished."""
-    return build_graph(llm, rules, models, Reporter(on_step)).invoke({"text": text})["result"]
+               on_step: Callable[[StepEvent], None] | None = None, company: str | None = None) -> ReviewResult:
+    """Runs one review. Raises LLMError with a plain message if any step fails, so nothing partial looks finished.
+    company is set only for a custom playbook. Without it, the review uses the Zycus agents."""
+    return build_graph(llm, rules, models, Reporter(on_step), company).invoke({"text": text})["result"]

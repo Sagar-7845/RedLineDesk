@@ -63,21 +63,23 @@ def strict_schema(model: type[BaseModel]) -> dict:
     return clean(raw)
 
 
-def fix_brackets(text: str) -> str:
+def fix_brackets(text: str, list_key: str = "clauses", item_key: str = "clause_id") -> str:
     """Undoes the two bracket slips the small model makes. The words and figures are never touched,
     and the result still has to pass the full schema check."""
     # Slip 1: "{" is missing before a clause. clause_id is always the first key, so it can never follow "},".
     text = re.sub(r'([}\]]\s*,\s*)("clause_id"\s*:)', r"\1{\2", text)
+    if item_key != "clause_id":
+        text = re.sub(rf'([}}\]]\s*,\s*)("{item_key}"\s*:)', r"\1{\2", text)
     try:
         data = json.loads(text)
     except ValueError:
         return text
     # Slip 2: the answer is a list, either of the clauses or of the whole answer.
     if isinstance(data, list) and data and all(isinstance(d, dict) for d in data):
-        if all(set(d) == {"clauses"} and isinstance(d["clauses"], list) for d in data):
-            data = {"clauses": [c for d in data for c in d["clauses"]]}
-        elif all("clause_id" in d for d in data):
-            data = {"clauses": data}
+        if all(set(d) == {list_key} and isinstance(d[list_key], list) for d in data):
+            data = {list_key: [c for d in data for c in d[list_key]]}
+        elif all(item_key in d for d in data):
+            data = {list_key: data}
     return json.dumps(data)
 
 
@@ -207,7 +209,11 @@ def _retry_after(response: httpx.Response) -> float:
 def _rescue(response: httpx.Response, schema: type[BaseModel], validate):
     """The rejected answer, if fixing its brackets makes it fully valid. Otherwise None."""
     try:
-        data = schema.model_validate_json(fix_brackets(response.json()["error"]["failed_generation"]), strict=True)
+        # The first field of an answer is its list, and the first field of an item is its id.
+        list_key, field = next(iter(schema.model_fields.items()))
+        item_key = next(iter(field.annotation.__args__[0].model_fields))
+        text = fix_brackets(response.json()["error"]["failed_generation"], list_key, item_key)
+        data = schema.model_validate_json(text, strict=True)
         if validate:
             validate(data)
         return data

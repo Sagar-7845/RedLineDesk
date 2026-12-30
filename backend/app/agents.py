@@ -67,11 +67,11 @@ def batches(items: list, size, limit: int) -> list[list]:
     return groups
 
 
-def wrap(data: object) -> str:
+def wrap(data: object, name: str = "CONTRACT DATA") -> str:
     """The marker carries a hash of the content, so text inside cannot fake the closing marker."""
     body = json.dumps(data, ensure_ascii=False, indent=1)
     tag = hashlib.sha256(body.encode("utf-8")).hexdigest()[:12]
-    return f"<<<CONTRACT DATA {tag}>>>\n{body}\n<<<END CONTRACT DATA {tag}>>>"
+    return f"<<<{name} {tag}>>>\n{body}\n<<<END {name} {tag}>>>"
 
 
 def _shape(fields: str) -> str:
@@ -126,26 +126,29 @@ Return every clause_id exactly once, with empty lists when there is nothing to r
 
 
 def find_traps(llm, reporter, *, model: str, preamble: str, clauses: list[Clause],
-               rules: dict[str, Rule], reported: dict[str, list[str]]) -> dict[str, list[TrapAnswer]]:
-    """reported holds what the playbook check already found in each clause, so it is not found twice."""
-    system = f"""You help Zycus Inc. notice contract wording that means something other than it seems to. Your reader is a busy person who is not a lawyer. You never rewrite the contract.
+               rules: dict[str, Rule], reported: dict[str, list[str]], full_name: str = "Zycus Inc.",
+               company: str = "Zycus", warning: str = DATA_WARNING, schema=MeaningAnswer,
+               as_known=lambda lines: lines) -> dict[str, list[TrapAnswer]]:
+    """reported holds what the playbook check already found in each clause, so it is not found twice.
+    The options are for a custom playbook."""
+    system = f"""You help {full_name} notice contract wording that means something other than it seems to. Your reader is a busy person who is not a lawyer. You never rewrite the contract.
 
-{DATA_WARNING}
+{warning}
 
-Use the opening paragraph to see which party Zycus is. Read each clause as a whole, because one sentence can cancel or shrink what another gives.
+Use the opening paragraph to see which party {company} is. Read each clause as a whole, because one sentence can cancel or shrink what another gives.
 
-A trap is wording that quietly takes away something the clause seems to give Zycus, or quietly gives the other side power over it. Kinds:
+A trap is wording that quietly takes away something the clause seems to give {company}, or quietly gives the other side power over it. Kinds:
 - hidden_exception: a carve-out that empties the main promise
 - one_sided_control: one side alone can decide or change something that matters
 - weak_promise: it sounds like a duty, but nothing firm is owed
 - silence_as_consent: doing nothing counts as agreeing
 - override: other terms win over what is written here
-- blocked_right: a right exists, but a condition stops Zycus from using it
+- blocked_right: a right exists, but a condition stops {company} from using it
 - narrowed_definition: a word is given a smaller meaning than a reader expects
-Words such as "only", "unless", "deemed", "may", "sole discretion", "notwithstanding" and "does not include" are hints, not proof. Judge the effect on Zycus.
+Words such as "only", "unless", "deemed", "may", "sole discretion", "notwithstanding" and "does not include" are hints, not proof. Judge the effect on {company}.
 
 Do not over-report:
-- Report only real harm to Zycus. Most clauses have no trap, and an empty list is a good answer.
+- Report only real harm to {company}. Most clauses have no trap, and an empty list is a good answer.
 - Wording that binds or helps both sides equally, or that is a normal legal standard for both, is not a trap.
 - A term that openly says what it does, such as a short period, a low cap, a one-way duty or who owns something, is not a trap, however harsh it is. Another step checks those.
 - Problems listed below as already reported are known. Do not report them again in other words. Report only a separate hidden problem in that clause.
@@ -155,8 +158,8 @@ For each trap:
 - quote: the exact words that cause the harm, copied character for character. One continuous passage inside one sentence, no "...".
 - looks_like: what a busy reader would think it says.
 - really_means: what it actually allows or blocks, and who gains the power.
-- harm: what it could cost Zycus, such as money, time, data or the right to leave. Say "could".
-- example: a short real-life situation that starts with "For example" and shows the harm to Zycus. No amounts, dates, lengths of time or names that are not in the clause.
+- harm: what it could cost {company}, such as money, time, data or the right to leave. Say "could".
+- example: a short real-life situation that starts with "For example" and shows the harm to {company}. No amounts, dates, lengths of time or names that are not in the clause.
 - who_benefits: the side that gains.
 - safer_words: fair words that can replace exactly the quote, so the sentence still reads well. Call the parties what the contract calls them, such as Customer or Vendor. No new numbers, names or places. Null if words alone cannot fix it.
 - rule_id: the one on the same subject, or null: {", ".join(rules)}.
@@ -173,7 +176,7 @@ Return every clause_id exactly once, with an empty traps list when there is noth
                  for c in group if reported.get(c.clause_id)]
         with reporter.step("Meaning Reader", number, len(groups), model) as done:
             answer = llm.complete(agent="Meaning Reader", model=model, system=system,
-                                  user="\n".join(known + [wrap(data)]), schema=MeaningAnswer,
+                                  user="\n".join(as_known(known) + [wrap(data)]), schema=schema,
                                   max_tokens=min(4500, 3000 + sum(len(c.text) for c in group) // 4),
                                   validate=_answers_every_clause([c.clause_id for c in group]))
             found = sum(len(c.traps) for c in answer.data.clauses)

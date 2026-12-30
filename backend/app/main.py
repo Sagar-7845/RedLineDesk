@@ -23,8 +23,11 @@ from sqlalchemy import select, text as sql
 from sqlalchemy.exc import IntegrityError
 
 from .config import PLAYBOOK_PATH, ROOT
-from .db import DecisionRow, ReviewRow, StepLogRow, aware, connect, now
+from .custom import MAX_PLAYBOOK_CHARS, PlaybookError, RuleDraft, clean_company, confirm_draft, confirm_rules
+from .custom_agents import read_playbook
+from .db import DecisionRow, PlaybookRow, ReviewPlaybookRow, ReviewRow, StepLogRow, aware, connect, now
 from .extract import MAX_BYTES, MAX_CHARS, MESSAGES, FileError, clean_text, extract_text
+from .llm import LLMError
 from .playbook import PLACEHOLDER
 from .runner import Runner
 
@@ -43,6 +46,16 @@ class NewReview(BaseModel):
     title: str = ""
     text: str
     fresh: bool = False
+    playbook_id: str | None = None
+
+
+class PlaybookText(BaseModel):
+    text: str
+
+
+class NewPlaybook(BaseModel):
+    company: str
+    rules: list[RuleDraft]
 
 
 class NewDecision(BaseModel):
@@ -51,7 +64,10 @@ class NewDecision(BaseModel):
     answer: str | None = None
 
 
-def text_hash(text: str) -> str:
+def text_hash(text: str, playbook_id: str | None = None) -> str:
+    """A saved result belongs to one contract and one playbook."""
+    if playbook_id:
+        return hashlib.sha256(json.dumps([PIPELINE_VERSION, playbook_id, text]).encode()).hexdigest()
     return hashlib.sha256(f"{PIPELINE_VERSION}\n{text}".encode()).hexdigest()
 
 
@@ -134,6 +150,36 @@ def create_app(database_url: str | None = None, make_llm=None, dist: Path = DIST
         rules = json.loads(PLAYBOOK_PATH.read_text(encoding="utf-8"))["rules"]
         return [{k: rule[k] for k in ("id", "rule", "why", "severity", "needs_human_decision")} for rule in rules]
 
+    @app.post("/api/playbooks/extract")
+    @limiter.limit("5/minute")
+    def extract_playbook(request: Request, body: PlaybookText):
+        text = clean_text(body.text).strip()
+        if not text:
+            raise HTTPException(422, "Type your rules or choose a file first.")
+        if len(text) > MAX_PLAYBOOK_CHARS:
+            raise HTTPException(422, "These rules are over 8,000 characters. Shorten them and try again.")
+        try:
+            client, models = runner.llm()
+            return confirm_draft(read_playbook(client, models[0], text), text)
+        except PlaybookError as e:
+            raise HTTPException(422, str(e)) from None
+        except LLMError as e:
+            raise HTTPException(503, str(e)) from None
+
+    @app.post("/api/playbooks", status_code=201)
+    @limiter.limit("10/minute")
+    def save_playbook(request: Request, body: NewPlaybook):
+        try:
+            company = clean_company(clean_text(body.company))
+            rules = confirm_rules([RuleDraft(**{k: clean_text(v) if isinstance(v, str) else v
+                                                for k, v in rule.model_dump().items()}) for rule in body.rules])
+        except PlaybookError as e:
+            raise HTTPException(422, str(e)) from None
+        with sessions.begin() as db:
+            row = PlaybookRow(id=str(uuid.uuid4()), company=company, rules=rules)
+            db.add(row)
+        return {"id": row.id, "company": company, "rules": rules}
+
     @app.get("/api/samples")
     def samples():
         folder = ROOT / "backend" / "data" / "samples"
@@ -156,7 +202,7 @@ def create_app(database_url: str | None = None, make_llm=None, dist: Path = DIST
         if len(text) > MAX_CHARS:
             raise HTTPException(422, MESSAGES["long"])
         title = " ".join(clean_text(body.title).split())[:200] or "Untitled contract"
-        key, digest = idempotency_key or None, text_hash(text)
+        key, digest = idempotency_key or None, text_hash(text, body.playbook_id)
 
         def already_started(db):
             known = db.scalar(select(ReviewRow).where(ReviewRow.idempotency_key == key)) if key else None
@@ -167,6 +213,8 @@ def create_app(database_url: str | None = None, make_llm=None, dist: Path = DIST
         with sessions() as db:
             if known := already_started(db):
                 return {"id": known.id}
+            if body.playbook_id and db.get(PlaybookRow, body.playbook_id) is None:
+                raise HTTPException(404, "We could not find this playbook.")
             saved = None if body.fresh else db.scalar(
                 select(ReviewRow).where(ReviewRow.text_hash == digest, ReviewRow.status == "done")
                 .order_by(ReviewRow.created_at.desc()).limit(1))
@@ -176,6 +224,9 @@ def create_app(database_url: str | None = None, make_llm=None, dist: Path = DIST
                                cached=bool(saved), idempotency_key=key)
             db.add(review)
             try:
+                if body.playbook_id:
+                    db.flush()
+                    db.add(ReviewPlaybookRow(review_id=review.id, playbook_id=body.playbook_id))
                 db.commit()
             except IntegrityError:  # A double click: the first request won
                 db.rollback()
@@ -198,12 +249,14 @@ def create_app(database_url: str | None = None, make_llm=None, dist: Path = DIST
                 d = decided.get(clause["clause_id"])
                 clauses.append(clause | {"decision": d and {
                     "action": d.action, "final_text": d.final_text, "answer": d.answer}})
+            link = db.get(ReviewPlaybookRow, review_id)
+            custom = db.get(PlaybookRow, link.playbook_id) if link else None
             return {
                 "id": review.id, "title": review.title, "status": review.status, "error": review.error,
                 "cached": review.cached, "steps": steps_of(db, review_id), "clauses": clauses,
                 "finished_at": aware(review.finished_at).isoformat() if review.finished_at else None,
                 "preamble": result.get("preamble"), "rules_not_found": result.get("rules_not_found", []),
-            }
+            } | ({"playbook": {"id": custom.id, "company": custom.company}} if custom else {})
 
     def open_review(db, review_id: str) -> ReviewRow:
         review = find(db, review_id)

@@ -53,7 +53,7 @@ class FakeLLM:
             answer = self.answers[agent].pop(0)
         if isinstance(answer, Exception):
             raise answer
-        data = schema.model_validate({"clauses": answer}, strict=True)
+        data = schema.model_validate({"clauses": answer} if isinstance(answer, list) else answer, strict=True)
         if validate:
             try:
                 validate(data)

@@ -19,6 +19,26 @@ class Rule:
     human_question: str | None
     drafting_note: str | None
 
+    # How this rule is read, compared and explained. A custom rule has its own versions of these.
+    def read(self, reading, text: str) -> dict:
+        from .checks import supported  # checks imports this module
+        return {name: value if value is not None and supported(name, value, text) else None
+                for name, value in reading.facts(self.facts).items()}
+
+    def check(self, facts: dict) -> str:
+        results = [FACT_TESTS[name](facts[name]) for name in self.facts]
+        if False in results:
+            return "deviation"
+        return "unclear" if None in results else "pass"
+
+    def explain(self, facts: dict) -> str:
+        """What the clause says. The rule itself is shown beside it."""
+        return " ".join(MISSING[n][0] if facts[n] is None else SAYS[n](facts[n]) for n in self.facts)
+
+    def open_question(self, facts: dict) -> str:
+        """The question to ask when a needed fact is missing or cannot be judged."""
+        return " ".join(MISSING[n][1] for n in self.facts if FACT_TESTS[n](facts[n]) is None)
+
 
 def _at_least_30(value):
     return None if value is None else value >= 30
@@ -86,17 +106,12 @@ def load_playbook(path: Path = PLAYBOOK_PATH) -> dict[str, Rule]:
 
 
 def check(rule: Rule, facts: dict) -> str:
-    results = [FACT_TESTS[name](facts[name]) for name in rule.facts]
-    if False in results:
-        return "deviation"
-    return "unclear" if None in results else "pass"
+    return rule.check(facts)
 
 
 def explain(rule: Rule, facts: dict) -> str:
-    """What the clause says. The rule itself is shown beside it."""
-    return " ".join(MISSING[n][0] if facts[n] is None else SAYS[n](facts[n]) for n in rule.facts)
+    return rule.explain(facts)
 
 
 def open_question(rule: Rule, facts: dict) -> str:
-    """The question to ask when a needed fact is missing or cannot be judged."""
-    return " ".join(MISSING[n][1] for n in rule.facts if FACT_TESTS[n](facts[n]) is None)
+    return rule.open_question(facts)
